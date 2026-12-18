@@ -3,16 +3,21 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
+import sharp from 'sharp';
 import type { FileExtension, ScanErrorEntry, ScanStatus } from '@seanic-view/shared';
 import { coversCacheDir } from '../config.js';
 import { db } from '../db/index.js';
-import { compareIssues } from '../db/mappers.js';
-import { issues, libraryRoots, series, type LibraryRootRow } from '../db/schema.js';
+import { compareIssues, parsePagesJson } from '../db/mappers.js';
+import { issues, libraryRoots, pagePanels, series, type LibraryRootRow } from '../db/schema.js';
 import { SUPPORTED_EXTENSIONS } from '../services/fsBrowserService.js';
-import { generateAndSaveCover, pageCacheService } from '../services/pageCacheService.js';
+import {
+  configureSharpMemoryLimits,
+  generateAndSaveCover,
+  pageCacheService,
+} from '../services/pageCacheService.js';
 import { HttpError } from '../utils/http.js';
 import { compareNatural, normalizeFsPath, pathKey } from '../utils/paths.js';
-import { inspectComicFile } from './adapters/index.js';
+import { detectContainerFormat, inspectComicFile } from './adapters/index.js';
 import { parseIssueMetadata } from './metadataParser.js';
 import { buildHybridSeriesPlans } from './pathRules.js';
 
@@ -52,10 +57,10 @@ function createInitialStatus(): ScanStatus {
   };
 }
 
-async function fileExists(targetPath: string): Promise<boolean> {
+async function isNonEmptyFile(targetPath: string): Promise<boolean> {
   try {
-    await fs.access(targetPath);
-    return true;
+    const st = await fs.stat(targetPath);
+    return st.isFile() && st.size > 0;
   } catch {
     return false;
   }
@@ -219,6 +224,10 @@ class ScannerService {
   }
 
   private async executeScan(roots: LibraryRootRow[], forceRescan: boolean): Promise<void> {
+    configureSharpMemoryLimits();
+    const prevConcurrency = sharp.concurrency();
+    // Keep native libvips single-threaded during bulk scans to avoid Windows heap fragmentation
+    sharp.concurrency(1);
     try {
       // Phase A: discover accessible roots & supported files so totalFiles is accurate
       const discoveredByRoot: Array<{ root: LibraryRootRow; files: DiscoveredFile[] }> = [];
@@ -262,6 +271,9 @@ class ScannerService {
       this.status.currentFile = null;
       this.status.finishedAt = Date.now();
       this.status.status = 'error';
+    } finally {
+      sharp.concurrency(prevConcurrency);
+      configureSharpMemoryLimits();
     }
   }
 
@@ -347,14 +359,16 @@ class ScannerService {
       }
 
       const existing = existingIssueByKey.get(file.fileKey);
+      let existingCoverValid = false;
       if (existing && !forceRescan) {
         const sameStat =
           existing.fileSize === file.fileSize &&
           existing.fileMtimeMs === file.fileMtimeMs &&
           existing.seriesId === targetSeriesId;
-        const coverPresent =
-          existing.pageCount === 0 ||
-          (existing.coverPath !== null && (await fileExists(path.join(coversCacheDir, existing.coverPath))));
+        existingCoverValid =
+          existing.coverPath !== null &&
+          (await isNonEmptyFile(path.join(coversCacheDir, existing.coverPath)));
+        const coverPresent = existing.pageCount === 0 || existingCoverValid;
 
         if (sameStat && coverPresent) {
           // Keep stored casing synced if renamed only in letter case on Windows
@@ -367,6 +381,56 @@ class ScannerService {
           this.status.skippedCount += 1;
           this.status.scannedFiles += 1;
           continue;
+        }
+
+        // Fast cover-only backfill for unchanged issues whose cover is null, missing, or 0 bytes.
+        // Preserves dimensionsProbed, cached page_panels, and cached reader pages.
+        if (sameStat && !coverPresent && existing.pageCount > 0) {
+          const storedPages = parsePagesJson(existing.pagesJson);
+          const firstPage = storedPages[0];
+          if (firstPage) {
+            let detectedFormat = file.fileExtension;
+            try {
+              detectedFormat = await detectContainerFormat(file.filePath);
+              const renderedCover = await generateAndSaveCover(
+                existing.id,
+                file.filePath,
+                firstPage,
+                detectedFormat
+              );
+              await db
+                .update(issues)
+                .set({
+                  filePath: file.filePath,
+                  fileName: file.fileName,
+                  coverPath: renderedCover.coverFileName,
+                  coverWidth: renderedCover.width,
+                  coverHeight: renderedCover.height,
+                  updatedAt: Date.now(),
+                })
+                .where(eq(issues.id, existing.id));
+              this.status.updatedCount += 1;
+            } catch (coverErr) {
+              this.recordError(
+                file.filePath,
+                `Cover extraction warning [${detectedFormat}]: ${(coverErr as Error).message}`
+              );
+              if (existing.coverPath !== null) {
+                await db
+                  .update(issues)
+                  .set({
+                    coverPath: null,
+                    coverWidth: null,
+                    coverHeight: null,
+                    updatedAt: Date.now(),
+                  })
+                  .where(eq(issues.id, existing.id));
+              }
+            }
+            this.status.scannedFiles += 1;
+            this.emitStatus();
+            continue;
+          }
         }
       }
 
@@ -386,18 +450,29 @@ class ScannerService {
             : 0;
         const coverPage = inspected.pages[coverIdx] ?? inspected.pages[0]!;
 
-        let coverPath: string | null = existing?.coverPath ?? null;
-        let coverWidth: number | null = existing?.coverWidth ?? null;
-        let coverHeight: number | null = existing?.coverHeight ?? null;
+        let coverPath: string | null = existingCoverValid ? existing?.coverPath ?? null : null;
+        let coverWidth: number | null = existingCoverValid ? existing?.coverWidth ?? null : null;
+        let coverHeight: number | null = existingCoverValid ? existing?.coverHeight ?? null : null;
 
         try {
-          const renderedCover = await generateAndSaveCover(issueId, file.filePath, coverPage);
+          const renderedCover = await generateAndSaveCover(
+            issueId,
+            file.filePath,
+            coverPage,
+            inspected.format
+          );
           coverPath = renderedCover.coverFileName;
           coverWidth = renderedCover.width;
           coverHeight = renderedCover.height;
         } catch (coverErr) {
-          this.recordError(file.filePath, `Cover extraction warning: ${(coverErr as Error).message}`);
+          this.recordError(
+            file.filePath,
+            `Cover extraction warning [${inspected.format}]: ${(coverErr as Error).message}`
+          );
         }
+
+        const allDimsKnown =
+          inspected.pages.length > 0 && inspected.pages.every((p) => Boolean(p.width && p.height));
 
         const ts = Date.now();
         const payload = {
@@ -415,6 +490,7 @@ class ScannerService {
           year: meta.year,
           pageCount: inspected.pages.length,
           pagesJson: JSON.stringify(inspected.pages),
+          dimensionsProbed: allDimsKnown,
           coverPath,
           coverWidth,
           coverHeight,
@@ -429,6 +505,7 @@ class ScannerService {
 
         if (existing) {
           await db.update(issues).set(payload).where(eq(issues.id, existing.id));
+          await db.delete(pagePanels).where(eq(pagePanels.issueId, existing.id));
           await pageCacheService.evictIssues([existing.id]);
           this.status.updatedCount += 1;
         } else {

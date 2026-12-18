@@ -6,11 +6,18 @@ import {
   type FranchiseGroup,
   type LibraryGridItem,
   type MediaType,
+  type SeriesResumeState,
 } from '@seanic-view/shared';
 import { requireAuth } from '../auth/middleware.js';
 import { db } from '../db/index.js';
-import { compareIssues, parsePagesJson, toIssueDto, toSeriesDto } from '../db/mappers.js';
-import { issues, series } from '../db/schema.js';
+import {
+  compareIssues,
+  parsePagesJson,
+  toIssueDto,
+  toProgressDto,
+  toSeriesDto,
+} from '../db/mappers.js';
+import { issues, readingProgress, series } from '../db/schema.js';
 import { buildSortTitle } from '../scanner/pathRules.js';
 import { getParam, HttpError } from '../utils/http.js';
 import { compareNatural } from '../utils/paths.js';
@@ -18,6 +25,31 @@ import { compareNatural } from '../utils/paths.js';
 export const libraryRouter = Router();
 
 libraryRouter.use(requireAuth);
+
+export async function findSiblingIssueNavigation(seriesId: string, issueId: string): Promise<{
+  prevIssueId: string | null;
+  nextIssueId: string | null;
+}> {
+  const siblingIssues = await db
+    .select({
+      id: issues.id,
+      issueNumberSort: issues.issueNumberSort,
+      volume: issues.volume,
+      fileName: issues.fileName,
+    })
+    .from(issues)
+    .where(eq(issues.seriesId, seriesId));
+  siblingIssues.sort(compareIssues);
+
+  const currentIdx = siblingIssues.findIndex((i) => i.id === issueId);
+  return {
+    prevIssueId: currentIdx > 0 ? siblingIssues[currentIdx - 1]?.id ?? null : null,
+    nextIssueId:
+      currentIdx >= 0 && currentIdx < siblingIssues.length - 1
+        ? siblingIssues[currentIdx + 1]?.id ?? null
+        : null,
+  };
+}
 
 libraryRouter.get('/series', async (req, res) => {
   const mediaParam = typeof req.query.mediaType === 'string' ? req.query.mediaType.toUpperCase() : 'ALL';
@@ -52,10 +84,68 @@ libraryRouter.get('/series', async (req, res) => {
   // Sort deterministically by sortTitle with natural numbering
   filtered.sort((a, b) => compareNatural(a.sortTitle, b.sortTitle));
 
+  // Aggregate per-user reading progress for the returned series
+  const progressBySeries = new Map<
+    string,
+    {
+      readCount: number;
+      inProgressCount: number;
+      latestInProgress: { issueId: string; updatedAt: number } | null;
+    }
+  >();
+
+  if (filtered.length > 0) {
+    const seriesIds = filtered.map((r) => r.id);
+    const progRows = await db
+      .select({
+        seriesId: issues.seriesId,
+        issueId: readingProgress.issueId,
+        isCompleted: readingProgress.isCompleted,
+        currentPage: readingProgress.currentPage,
+        updatedAt: readingProgress.updatedAt,
+      })
+      .from(readingProgress)
+      .innerJoin(issues, eq(readingProgress.issueId, issues.id))
+      .where(and(eq(readingProgress.userId, req.user!.id), inArray(issues.seriesId, seriesIds)));
+
+    for (const p of progRows) {
+      const agg = progressBySeries.get(p.seriesId) ?? {
+        readCount: 0,
+        inProgressCount: 0,
+        latestInProgress: null,
+      };
+      if (p.isCompleted) {
+        agg.readCount += 1;
+      } else if (p.currentPage >= 0) {
+        agg.inProgressCount += 1;
+        if (!agg.latestInProgress || p.updatedAt > agg.latestInProgress.updatedAt) {
+          agg.latestInProgress = { issueId: p.issueId, updatedAt: p.updatedAt };
+        }
+      }
+      progressBySeries.set(p.seriesId, agg);
+    }
+  }
+
+  const enrichSeries = (row: (typeof filtered)[number]) => {
+    const dto = toSeriesDto(row);
+    const agg = progressBySeries.get(row.id);
+    const readIssueCount = agg?.readCount ?? 0;
+    const inProgressIssueCount = agg?.inProgressCount ?? 0;
+    const progressPercent =
+      row.issueCount > 0 ? Math.min(100, Math.round((readIssueCount / row.issueCount) * 100)) : 0;
+    return {
+      ...dto,
+      readIssueCount,
+      inProgressIssueCount,
+      progressPercent,
+      resumeIssueId: agg?.latestInProgress?.issueId ?? null,
+    };
+  };
+
   if (viewMode === 'series' || franchiseFilter) {
     const items: LibraryGridItem[] = filtered.map((row) => ({
       kind: 'series',
-      ...toSeriesDto(row),
+      ...enrichSeries(row),
     }));
     res.json({ items, total: items.length });
     return;
@@ -69,13 +159,15 @@ libraryRouter.get('/series', async (req, res) => {
       rows: typeof filtered;
       mediaTypes: Set<MediaType>;
       issueCount: number;
+      readIssueCount: number;
+      inProgressIssueCount: number;
     }
   >();
   const standalones: LibraryGridItem[] = [];
 
   for (const row of filtered) {
     if (!row.franchiseGroup) {
-      standalones.push({ kind: 'series', ...toSeriesDto(row) });
+      standalones.push({ kind: 'series', ...enrichSeries(row) });
       continue;
     }
     const key = row.franchiseGroup.toLowerCase();
@@ -84,16 +176,20 @@ libraryRouter.get('/series', async (req, res) => {
       rows: [],
       mediaTypes: new Set<MediaType>(),
       issueCount: 0,
+      readIssueCount: 0,
+      inProgressIssueCount: 0,
     };
+    const agg = progressBySeries.get(row.id);
     bucket.rows.push(row);
     bucket.mediaTypes.add(row.mediaType);
     bucket.issueCount += row.issueCount;
+    bucket.readIssueCount += agg?.readCount ?? 0;
+    bucket.inProgressIssueCount += agg?.inProgressCount ?? 0;
     groups.set(key, bucket);
   }
 
   const franchiseItems: FranchiseGroup[] = [];
   for (const bucket of groups.values()) {
-    // Prefer the series whose title matches the franchise name as representative cover
     const primary =
       bucket.rows.find((r) => r.title.toLowerCase() === bucket.name.toLowerCase() && r.coverIssueId) ??
       bucket.rows.find((r) => r.coverIssueId) ??
@@ -107,6 +203,12 @@ libraryRouter.get('/series', async (req, res) => {
       issueCount: bucket.issueCount,
       coverIssueId: primary?.coverIssueId ?? null,
       mediaTypes: [...bucket.mediaTypes],
+      readIssueCount: bucket.readIssueCount,
+      inProgressIssueCount: bucket.inProgressIssueCount,
+      progressPercent:
+        bucket.issueCount > 0
+          ? Math.min(100, Math.round((bucket.readIssueCount / bucket.issueCount) * 100))
+          : 0,
     });
   }
 
@@ -127,6 +229,56 @@ libraryRouter.get('/series/:id', async (req, res) => {
 
   const issueRows = await db.select().from(issues).where(eq(issues.seriesId, seriesRow.id));
   issueRows.sort(compareIssues);
+
+  const issueIds = issueRows.map((i) => i.id);
+  const progressRows =
+    issueIds.length > 0
+      ? await db
+          .select()
+          .from(readingProgress)
+          .where(and(eq(readingProgress.userId, req.user!.id), inArray(readingProgress.issueId, issueIds)))
+      : [];
+  const progressMap = new Map(progressRows.map((p) => [p.issueId, toProgressDto(p)]));
+
+  const enrichedIssues = issueRows.map((row) => ({
+    ...toIssueDto(row),
+    progress: progressMap.get(row.id) ?? null,
+  }));
+
+  let readIssueCount = 0;
+  let inProgressIssueCount = 0;
+  let latestInProgress: (typeof enrichedIssues)[number] | null = null;
+  let firstUnread: (typeof enrichedIssues)[number] | null = null;
+
+  for (const iss of enrichedIssues) {
+    if (iss.progress?.isCompleted) {
+      readIssueCount += 1;
+    } else if (iss.progress) {
+      inProgressIssueCount += 1;
+      if (!latestInProgress || iss.progress.updatedAt > latestInProgress.progress!.updatedAt) {
+        latestInProgress = iss;
+      }
+      if (!firstUnread) firstUnread = iss;
+    } else if (!firstUnread) {
+      firstUnread = iss;
+    }
+  }
+
+  let resumeIssue: (typeof enrichedIssues)[number] | null = null;
+  let resumeState: SeriesResumeState = 'start';
+  if (latestInProgress) {
+    resumeIssue = latestInProgress;
+    resumeState = 'continue';
+  } else if (readIssueCount > 0 && firstUnread) {
+    resumeIssue = firstUnread;
+    resumeState = 'continue';
+  } else if (enrichedIssues.length > 0 && readIssueCount === enrichedIssues.length) {
+    resumeIssue = enrichedIssues[0]!;
+    resumeState = 'reread';
+  } else if (enrichedIssues.length > 0) {
+    resumeIssue = enrichedIssues[0]!;
+    resumeState = 'start';
+  }
 
   let siblingSeries: Array<{ id: string; title: string; issueCount: number }> = [];
   if (seriesRow.franchiseGroup) {
@@ -151,10 +303,22 @@ libraryRouter.get('/series/:id', async (req, res) => {
       .map(({ id: sid, title, issueCount }) => ({ id: sid, title, issueCount }));
   }
 
+  const progressPercent =
+    enrichedIssues.length > 0 ? Math.min(100, Math.round((readIssueCount / enrichedIssues.length) * 100)) : 0;
+
   res.json({
-    series: toSeriesDto(seriesRow),
-    issues: issueRows.map(toIssueDto),
+    series: {
+      ...toSeriesDto(seriesRow),
+      readIssueCount,
+      inProgressIssueCount,
+      progressPercent,
+      resumeIssueId: resumeIssue?.id ?? null,
+    },
+    issues: enrichedIssues,
     siblingSeries,
+    resumeIssueId: resumeIssue?.id ?? null,
+    resumeIssueNumberText: resumeIssue?.issueNumberText ?? null,
+    resumeState,
   });
 });
 
@@ -171,23 +335,7 @@ libraryRouter.get('/issues/:id', async (req, res) => {
     throw new HttpError(404, 'Parent series not found');
   }
 
-  const siblingIssues = await db
-    .select({
-      id: issues.id,
-      issueNumberSort: issues.issueNumberSort,
-      volume: issues.volume,
-      fileName: issues.fileName,
-    })
-    .from(issues)
-    .where(eq(issues.seriesId, seriesRow.id));
-  siblingIssues.sort(compareIssues);
-
-  const currentIdx = siblingIssues.findIndex((i) => i.id === issueRow.id);
-  const prevIssueId = currentIdx > 0 ? siblingIssues[currentIdx - 1]?.id ?? null : null;
-  const nextIssueId =
-    currentIdx >= 0 && currentIdx < siblingIssues.length - 1
-      ? siblingIssues[currentIdx + 1]?.id ?? null
-      : null;
+  const nav = await findSiblingIssueNavigation(seriesRow.id, issueRow.id);
 
   res.json({
     issue: toIssueDto(issueRow),
@@ -198,7 +346,7 @@ libraryRouter.get('/issues/:id', async (req, res) => {
       mediaType: seriesRow.mediaType,
       franchiseGroup: seriesRow.franchiseGroup ?? null,
     },
-    prevIssueId,
-    nextIssueId,
+    prevIssueId: nav.prevIssueId,
+    nextIssueId: nav.nextIssueId,
   });
 });

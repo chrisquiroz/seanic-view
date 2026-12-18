@@ -10,6 +10,8 @@ import { adminScanRouter } from './routes/adminScan.js';
 import { authRouter } from './routes/auth.js';
 import { libraryRouter } from './routes/library.js';
 import { mediaRouter } from './routes/media.js';
+import { preferencesRouter } from './routes/preferences.js';
+import { bookmarksRouter, issueProgressRouter } from './routes/progress.js';
 import { HttpError, sendError } from './utils/http.js';
 
 export function createApp(): express.Express {
@@ -39,7 +41,10 @@ export function createApp(): express.Express {
   app.use('/api/admin/invites', adminInvitesRouter);
   app.use('/api/admin/scan', adminScanRouter);
   app.use('/api/library', libraryRouter);
+  app.use('/api/issues', issueProgressRouter);
   app.use('/api/issues', mediaRouter);
+  app.use('/api/bookmarks', bookmarksRouter);
+  app.use('/api/me', preferencesRouter);
 
   // Return JSON 404 for unknown API routes instead of falling through to SPA HTML
   app.all('/api/{*splat}', (_req, res) => {

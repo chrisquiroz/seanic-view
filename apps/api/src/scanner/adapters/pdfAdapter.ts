@@ -35,8 +35,10 @@ export class PdfAdapter implements ComicContainerAdapter {
   public readonly format = 'pdf' as const;
 
   public async inspect(filePath: string): Promise<ContainerInspectResult> {
-    const fileData = await fs.readFile(filePath);
+    let fileData: Buffer | null = await fs.readFile(filePath);
     const doc = mupdf.Document.openDocument(fileData, 'application/pdf');
+    // Release the Node Buffer immediately once MuPDF copies it into WASM memory
+    fileData = null;
     try {
       if (doc.needsPassword()) {
         throw new Error('PDF is password-protected');
@@ -81,8 +83,10 @@ export class PdfAdapter implements ComicContainerAdapter {
     const targetWidth =
       options?.targetWidth && options.targetWidth > 0 ? options.targetWidth : DEFAULT_TARGET_WIDTH;
 
-    const fileData = await fs.readFile(filePath);
+    let fileData: Buffer | null = await fs.readFile(filePath);
     const doc = mupdf.Document.openDocument(fileData, 'application/pdf');
+    // Release the Node Buffer immediately once MuPDF copies it into WASM memory
+    fileData = null;
     try {
       if (doc.needsPassword()) {
         throw new Error('PDF is password-protected');
@@ -133,5 +137,18 @@ export class PdfAdapter implements ComicContainerAdapter {
     } finally {
       doc.destroy();
     }
+  }
+
+  public async probePageDimensions(filePath: string, pages: IssuePageMeta[]): Promise<IssuePageMeta[]> {
+    if (pages.length === 0 || pages.every((p) => p.width && p.height)) {
+      return pages;
+    }
+    const inspected = await this.inspect(filePath);
+    const byIndex = new Map(inspected.pages.map((p) => [p.index, p]));
+    return pages.map((page) => {
+      if (page.width && page.height) return page;
+      const found = byIndex.get(page.index);
+      return found?.width && found?.height ? { ...page, width: found.width, height: found.height } : page;
+    });
   }
 }

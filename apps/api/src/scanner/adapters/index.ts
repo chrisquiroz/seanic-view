@@ -83,8 +83,23 @@ export async function inspectComicFile(filePath: string): Promise<ContainerInspe
 export async function extractPageFromFile(
   filePath: string,
   page: IssuePageMeta,
-  options?: ExtractPageOptions
+  options?: ExtractPageOptions,
+  knownFormat?: DetectedFormat
 ): Promise<ExtractedPage> {
-  const format = await detectContainerFormat(filePath);
+  const format = knownFormat ?? (await detectContainerFormat(filePath));
   return ADAPTERS[format].extractPage(filePath, page, options);
+}
+
+export { getCbrDiagnostics, shutdownCbrWorker } from './cbrAdapter.js';
+
+export async function probePageDimensionsForFile(
+  filePath: string,
+  pages: IssuePageMeta[]
+): Promise<IssuePageMeta[]> {
+  const format = await detectContainerFormat(filePath);
+  const adapter = ADAPTERS[format];
+  if (adapter.probePageDimensions) {
+    return adapter.probePageDimensions(filePath, pages);
+  }
+  return pages;
 }

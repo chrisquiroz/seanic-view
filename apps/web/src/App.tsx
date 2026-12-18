@@ -4,10 +4,10 @@ import { useAuth } from './context/AuthContext';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { LoginPage } from './pages/LoginPage';
+import { ReaderPage } from './pages/ReaderPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SeriesDetailPage } from './pages/SeriesDetailPage';
 import { SetupPage } from './pages/SetupPage';
-import { TestReaderPage } from './pages/TestReaderPage';
 
 function LoadingScreen() {
   return (
@@ -69,7 +69,7 @@ export function App() {
           <Route path="/series/:id" element={<SeriesDetailPage />} />
           <Route path="/admin" element={<RequireAdminRoute />} />
         </Route>
-        <Route path="/read/:issueId" element={<TestReaderPage />} />
+        <Route path="/read/:issueId" element={<ReaderPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to={needsSetup ? '/setup' : user ? '/' : '/login'} replace />} />

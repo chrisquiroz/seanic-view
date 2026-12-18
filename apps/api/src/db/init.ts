@@ -73,6 +73,7 @@ const INIT_STATEMENTS: string[] = [
     year INTEGER,
     page_count INTEGER NOT NULL DEFAULT 0,
     pages_json TEXT NOT NULL DEFAULT '[]',
+    dimensions_probed INTEGER NOT NULL DEFAULT 0,
     cover_path TEXT,
     cover_width INTEGER,
     cover_height INTEGER,
@@ -100,10 +101,65 @@ const INIT_STATEMENTS: string[] = [
     updated_at INTEGER NOT NULL
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_reading_progress_user_issue ON reading_progress(user_id, issue_id)`,
+  `CREATE TABLE IF NOT EXISTS bookmarks (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    issue_id TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+    page_index INTEGER NOT NULL,
+    label TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_bookmarks_user_issue_page ON bookmarks(user_id, issue_id, page_index)`,
+  `CREATE INDEX IF NOT EXISTS idx_bookmarks_user_issue ON bookmarks(user_id, issue_id)`,
+  `CREATE TABLE IF NOT EXISTS user_reading_activity (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    issue_id TEXT REFERENCES issues(id) ON DELETE SET NULL,
+    activity_date TEXT NOT NULL,
+    pages_viewed INTEGER NOT NULL DEFAULT 0,
+    completed_issue INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_user_reading_activity_unique ON user_reading_activity(user_id, issue_id, activity_date)`,
+  `CREATE INDEX IF NOT EXISTS idx_user_reading_activity_user_date ON user_reading_activity(user_id, activity_date)`,
+  `CREATE TABLE IF NOT EXISTS user_preferences (
+    user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    preferences_json TEXT NOT NULL DEFAULT '{}',
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS page_panels (
+    id TEXT PRIMARY KEY NOT NULL,
+    issue_id TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+    page_index INTEGER NOT NULL,
+    file_mtime_ms INTEGER NOT NULL,
+    trimmed INTEGER NOT NULL DEFAULT 0,
+    panels_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_page_panels_key ON page_panels(issue_id, page_index, file_mtime_ms, trimmed)`,
+  `CREATE INDEX IF NOT EXISTS idx_page_panels_issue ON page_panels(issue_id)`,
 ];
+
+async function ensureColumn(tableName: string, columnName: string, definitionSql: string): Promise<boolean> {
+  const info = await sqliteClient.execute(`PRAGMA table_info(${tableName})`);
+  const exists = info.rows.some((row) => String(row.name ?? row[1] ?? '').toLowerCase() === columnName.toLowerCase());
+  if (exists) return false;
+  await sqliteClient.execute(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definitionSql}`);
+  return true;
+}
 
 export async function initializeDatabase(): Promise<void> {
   for (const sql of INIT_STATEMENTS) {
     await sqliteClient.execute(sql);
+  }
+
+  // Upgrade existing Phase 1 databases seamlessly
+  const addedDimensionsFlag = await ensureColumn(
+    'issues',
+    'dimensions_probed',
+    'INTEGER NOT NULL DEFAULT 0'
+  );
+  if (addedDimensionsFlag) {
+    await sqliteClient.execute(`UPDATE issues SET dimensions_probed = 1 WHERE file_extension = 'pdf'`);
   }
 }

@@ -1,10 +1,17 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import sharp from 'sharp';
+import sharp, { type OutputInfo, type Sharp } from 'sharp';
 import type { IssuePageMeta } from '@seanic-view/shared';
 import { coversCacheDir, ensureRuntimeDirs, pageCacheMaxBytes, pagesCacheDir } from '../config.js';
-import { extractPageFromFile } from '../scanner/adapters/index.js';
+import { detectContainerFormat, extractPageFromFile } from '../scanner/adapters/index.js';
+import type { DetectedFormat, ExtractedPage } from '../scanner/adapters/types.js';
+
+export function configureSharpMemoryLimits(): void {
+  sharp.cache({ memory: 32, files: 10, items: 50 });
+}
+
+configureSharpMemoryLimits();
 
 export const COVER_WIDTH = 420;
 export const COVER_QUALITY = 80;
@@ -34,58 +41,93 @@ export function clampPageQuality(raw: unknown): number {
   return Math.max(MIN_PAGE_QUALITY, Math.min(MAX_PAGE_QUALITY, Math.round(num)));
 }
 
-export function buildPageCacheKey(
-  issueId: string,
-  fileMtimeMs: number,
-  pageIndex: number,
-  width: number,
-  quality: number
-): string {
-  return `${issueId}_${Math.trunc(fileMtimeMs)}_p${pageIndex}_w${width}_q${quality}.webp`;
-}
+export const TRIM_THRESHOLD = 20;
 
-export async function renderExtractedToWebp(
-  filePath: string,
-  page: IssuePageMeta,
-  width: number,
-  quality: number
-): Promise<{ buffer: Buffer; width: number | null; height: number | null }> {
-  const extracted = await extractPageFromFile(filePath, page, { targetWidth: width });
+const MAX_INPUT_PIXELS = 268402689 * 2;
 
-  const pipeline = extracted.isEncodedImage
-    ? sharp(extracted.buffer, { limitInputPixels: 268402689 * 2 }).rotate()
+export function createOrientedSharp(extracted: ExtractedPage): Sharp {
+  return extracted.isEncodedImage
+    ? sharp(extracted.buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate()
     : sharp(extracted.buffer, {
         raw: {
           width: extracted.rawWidth!,
           height: extracted.rawHeight!,
           channels: extracted.rawChannels ?? 4,
         },
-        limitInputPixels: 268402689 * 2,
+        limitInputPixels: MAX_INPUT_PIXELS,
       });
+}
 
-  const { data, info } = await pipeline
-    .resize({ width, withoutEnlargement: true })
-    .webp({ quality, effort: 4 })
-    .toBuffer({ resolveWithObject: true });
+export function buildPageCacheKey(
+  issueId: string,
+  fileMtimeMs: number,
+  pageIndex: number,
+  width: number,
+  quality: number,
+  trim = false
+): string {
+  return `${issueId}_${Math.trunc(fileMtimeMs)}_p${pageIndex}_w${width}_q${quality}_t${trim ? 1 : 0}.webp`;
+}
+
+export async function renderExtractedToWebp(
+  filePath: string,
+  page: IssuePageMeta,
+  width: number,
+  quality: number,
+  trim = false,
+  knownFormat?: DetectedFormat
+): Promise<{ buffer: Buffer; width: number | null; height: number | null; format: DetectedFormat }> {
+  const format = knownFormat ?? (await detectContainerFormat(filePath));
+  const extracted = await extractPageFromFile(filePath, page, { targetWidth: width }, format);
+
+  const encode = async (applyTrim: boolean) => {
+    let pipeline = createOrientedSharp(extracted);
+    if (applyTrim) {
+      pipeline = pipeline.trim({ threshold: TRIM_THRESHOLD });
+    }
+    return pipeline
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality, effort: 4 })
+      .toBuffer({ resolveWithObject: true });
+  };
+
+  let result: { data: Buffer; info: OutputInfo };
+  if (trim) {
+    try {
+      const trimmed = await encode(true);
+      // Guard against solid/near-uniform pages collapsing to a 1-2px sliver
+      if (trimmed.info.width <= 4 || trimmed.info.height <= 4) {
+        result = await encode(false);
+      } else {
+        result = trimmed;
+      }
+    } catch {
+      result = await encode(false);
+    }
+  } else {
+    result = await encode(false);
+  }
 
   return {
-    buffer: data,
-    width: info.width > 0 ? info.width : null,
-    height: info.height > 0 ? info.height : null,
+    buffer: result.data,
+    width: result.info.width > 0 ? result.info.width : null,
+    height: result.info.height > 0 ? result.info.height : null,
+    format,
   };
 }
 
 export async function generateAndSaveCover(
   issueId: string,
   filePath: string,
-  page: IssuePageMeta
-): Promise<{ coverFileName: string; width: number | null; height: number | null }> {
+  page: IssuePageMeta,
+  knownFormat?: DetectedFormat
+): Promise<{ coverFileName: string; width: number | null; height: number | null; format: DetectedFormat }> {
   ensureRuntimeDirs();
   const coverFileName = `${issueId}.webp`;
   const targetPath = path.join(coversCacheDir, coverFileName);
   const tmpPath = `${targetPath}.${crypto.randomUUID()}.tmp`;
 
-  const rendered = await renderExtractedToWebp(filePath, page, COVER_WIDTH, COVER_QUALITY);
+  const rendered = await renderExtractedToWebp(filePath, page, COVER_WIDTH, COVER_QUALITY, false, knownFormat);
   try {
     await fs.writeFile(tmpPath, rendered.buffer);
     await fs.rename(tmpPath, targetPath);
@@ -98,6 +140,7 @@ export async function generateAndSaveCover(
     coverFileName,
     width: rendered.width,
     height: rendered.height,
+    format: rendered.format,
   };
 }
 
@@ -224,17 +267,20 @@ class PageCacheService {
     page: IssuePageMeta;
     width: number;
     quality: number;
+    trim?: boolean;
   }): Promise<{ cacheKey: string; buffer: Buffer; hit: boolean }> {
     if (!this.initialized) {
       await this.initialize();
     }
 
+    const trim = Boolean(params.trim);
     const cacheKey = buildPageCacheKey(
       params.issueId,
       params.fileMtimeMs,
       params.page.index,
       params.width,
-      params.quality
+      params.quality,
+      trim
     );
     const diskPath = path.join(pagesCacheDir, cacheKey);
 
@@ -258,7 +304,8 @@ class PageCacheService {
           params.filePath,
           params.page,
           params.width,
-          params.quality
+          params.quality,
+          trim
         );
         const tmpPath = `${diskPath}.${crypto.randomUUID()}.tmp`;
         try {

@@ -1,15 +1,20 @@
 import type {
   AuthStatusResponse,
+  Bookmark,
   BrowseResponse,
   CreatedInviteResponse,
   InviteCheckResponse,
   InviteToken,
   IssueDetailResponse,
+  IssueManifestResponse,
   LibraryGridItem,
   LibraryRoot,
   LibraryViewMode,
   MediaFilter,
   MediaType,
+  PagePanelsResponse,
+  ReaderPreferences,
+  ReadingProgress,
   ScanStatus,
   SeriesDetailResponse,
   User,
@@ -122,12 +127,72 @@ export const api = {
         method: 'DELETE',
       }),
   },
+  reader: {
+    getManifest: (issueId: string) =>
+      requestJson<IssueManifestResponse>(`/api/issues/${encodeURIComponent(issueId)}/manifest`),
+    getPanels: (issueId: string, pageIndex: number, trim = false) =>
+      requestJson<PagePanelsResponse>(
+        `/api/issues/${encodeURIComponent(issueId)}/pages/${pageIndex}/panels?trim=${trim ? 1 : 0}`
+      ),
+    getProgress: (issueId: string) =>
+      requestJson<{ progress: ReadingProgress | null }>(`/api/issues/${encodeURIComponent(issueId)}/progress`),
+    saveProgress: (
+      issueId: string,
+      payload: {
+        currentPage: number;
+        totalPages: number;
+        isCompleted?: boolean;
+        activityDate?: string;
+        pagesViewedDelta?: number;
+      },
+      options?: { keepalive?: boolean }
+    ) =>
+      requestJson<{ progress: ReadingProgress }>(`/api/issues/${encodeURIComponent(issueId)}/progress`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+        keepalive: options?.keepalive,
+      }),
+    markProgress: (issueId: string, isCompleted: boolean, activityDate?: string) =>
+      requestJson<{ progress: ReadingProgress | null }>(
+        `/api/issues/${encodeURIComponent(issueId)}/progress/mark`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ isCompleted, activityDate }),
+        }
+      ),
+    listBookmarks: (issueId: string) =>
+      requestJson<{ bookmarks: Bookmark[] }>(`/api/issues/${encodeURIComponent(issueId)}/bookmarks`),
+    saveBookmark: (issueId: string, pageIndex: number, label?: string | null) =>
+      requestJson<{ bookmark: Bookmark }>(`/api/issues/${encodeURIComponent(issueId)}/bookmarks`, {
+        method: 'POST',
+        body: JSON.stringify({ pageIndex, label: label ?? null }),
+      }),
+    deleteBookmark: (bookmarkId: string) =>
+      requestJson<{ ok: boolean }>(`/api/bookmarks/${encodeURIComponent(bookmarkId)}`, {
+        method: 'DELETE',
+      }),
+    getPreferences: () =>
+      requestJson<{ preferences: ReaderPreferences; updatedAt: number | null }>('/api/me/preferences'),
+    savePreferences: (payload: Partial<ReaderPreferences>) =>
+      requestJson<{ preferences: ReaderPreferences; updatedAt: number }>('/api/me/preferences', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+  },
   media: {
     coverUrl: (issueId: string) => `/api/issues/${encodeURIComponent(issueId)}/cover`,
-    pageUrl: (issueId: string, pageIndex: number, width = 1600, quality = 82) =>
-      `/api/issues/${encodeURIComponent(issueId)}/pages/${pageIndex}?width=${width}&quality=${quality}`,
+    pageUrl: (issueId: string, pageIndex: number, width = 1600, quality = 82, trim = false) =>
+      `/api/issues/${encodeURIComponent(issueId)}/pages/${pageIndex}?width=${width}&quality=${quality}${trim ? '&trim=1' : ''}`,
   },
 };
+
+export function getLocalActivityDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export function formatMediaTypeLabel(mediaType: MediaType): string {
   switch (mediaType) {

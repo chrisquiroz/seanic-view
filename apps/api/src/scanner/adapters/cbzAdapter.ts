@@ -1,6 +1,11 @@
 import yauzl, { type Entry, type ZipFile } from 'yauzl';
 import type { IssuePageMeta } from '@seanic-view/shared';
 import {
+  readImageDimensionsFast,
+  readImageDimensionsWithFallback,
+  type ImageDimensions,
+} from '../../services/imageDimensions.js';
+import {
   isComicInfoEntry,
   isImageArchiveEntry,
   normalizeArchiveEntryName,
@@ -67,6 +72,57 @@ function collectZipEntries(zipfile: ZipFile): Promise<Entry[]> {
   });
 }
 
+const HEADER_PROBE_LIMIT_BYTES = 128 * 1024;
+
+function probeZipEntryDimensions(zipfile: ZipFile, entry: Entry): Promise<ImageDimensions | null> {
+  return new Promise((resolve) => {
+    zipfile.openReadStream(entry, (err, stream) => {
+      if (err || !stream) {
+        resolve(null);
+        return;
+      }
+
+      const chunks: Buffer[] = [];
+      let total = 0;
+      let settled = false;
+      let stoppedEarly = false;
+
+      const finish = (dims: ImageDimensions | null) => {
+        if (settled) return;
+        settled = true;
+        resolve(dims);
+      };
+
+      stream.on('data', (chunk: Buffer | string) => {
+        if (settled) return;
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        chunks.push(buf);
+        total += buf.length;
+
+        if (total <= HEADER_PROBE_LIMIT_BYTES) {
+          const combined = chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks, total);
+          const fast = readImageDimensionsFast(combined);
+          if (fast) {
+            stoppedEarly = true;
+            finish(fast);
+            stream.destroy();
+          }
+        }
+      });
+
+      stream.on('error', () => {
+        if (!stoppedEarly) finish(null);
+      });
+
+      stream.on('end', () => {
+        if (settled) return;
+        const full = chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks, total);
+        void readImageDimensionsWithFallback(full).then(finish, () => finish(null));
+      });
+    });
+  });
+}
+
 export class CbzAdapter implements ComicContainerAdapter {
   public readonly format = 'cbz' as const;
 
@@ -126,6 +182,45 @@ export class CbzAdapter implements ComicContainerAdapter {
 
       const buffer = await readZipEntryBuffer(zipfile, match);
       return { buffer, isEncodedImage: true };
+    } finally {
+      zipfile.close();
+    }
+  }
+
+  public async probePageDimensions(filePath: string, pages: IssuePageMeta[]): Promise<IssuePageMeta[]> {
+    if (pages.length === 0 || pages.every((p) => p.width && p.height)) {
+      return pages;
+    }
+
+    const zipfile = await openZip(filePath);
+    try {
+      const entries = await collectZipEntries(zipfile);
+      const exactMap = new Map<string, Entry>();
+      const normMap = new Map<string, Entry>();
+      for (const entry of entries) {
+        exactMap.set(entry.fileName, entry);
+        normMap.set(normalizeArchiveEntryName(entry.fileName), entry);
+      }
+
+      const updated: IssuePageMeta[] = [];
+      for (const page of pages) {
+        if (page.width && page.height) {
+          updated.push(page);
+          continue;
+        }
+        const entry = exactMap.get(page.name) ?? normMap.get(normalizeArchiveEntryName(page.name));
+        if (!entry) {
+          updated.push(page);
+          continue;
+        }
+        const dims = await probeZipEntryDimensions(zipfile, entry);
+        if (dims) {
+          updated.push({ ...page, width: dims.width, height: dims.height });
+        } else {
+          updated.push(page);
+        }
+      }
+      return updated;
     } finally {
       zipfile.close();
     }

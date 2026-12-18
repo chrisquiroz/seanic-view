@@ -1,12 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { Router } from 'express';
 import { requireAuth } from '../auth/middleware.js';
 import { coversCacheDir } from '../config.js';
 import { db } from '../db/index.js';
-import { parsePagesJson } from '../db/mappers.js';
-import { issues } from '../db/schema.js';
+import { parsePagesJson, toBookmarkDto, toIssueDto, toProgressDto } from '../db/mappers.js';
+import { bookmarks, issues, readingProgress, series } from '../db/schema.js';
+import { getOrProbeManifestPages } from '../services/manifestService.js';
 import {
   buildPageCacheKey,
   clampPageQuality,
@@ -14,7 +15,9 @@ import {
   generateAndSaveCover,
   pageCacheService,
 } from '../services/pageCacheService.js';
+import { getOrDetectPagePanels } from '../services/panelDetectionService.js';
 import { getParam, HttpError } from '../utils/http.js';
+import { findSiblingIssueNavigation } from './library.js';
 
 export const mediaRouter = Router();
 
@@ -73,6 +76,97 @@ mediaRouter.get('/:id/cover', async (req, res) => {
   res.send(coverBuffer);
 });
 
+function parseTrimFlag(raw: unknown): boolean {
+  return raw === '1' || raw === 'true' || raw === true;
+}
+
+mediaRouter.get('/:id/manifest', async (req, res) => {
+  const id = getParam(req.params.id, 'id');
+  const [issueRow] = await db.select().from(issues).where(eq(issues.id, id)).limit(1);
+  if (!issueRow) {
+    throw new HttpError(404, 'Issue not found');
+  }
+
+  const [seriesRow] = await db.select().from(series).where(eq(series.id, issueRow.seriesId)).limit(1);
+  if (!seriesRow) {
+    throw new HttpError(404, 'Parent series not found');
+  }
+
+  const userId = req.user!.id;
+  const [pages, nav, progressRows, bookmarkRows] = await Promise.all([
+    getOrProbeManifestPages(issueRow),
+    findSiblingIssueNavigation(seriesRow.id, issueRow.id),
+    db
+      .select()
+      .from(readingProgress)
+      .where(and(eq(readingProgress.userId, userId), eq(readingProgress.issueId, issueRow.id)))
+      .limit(1),
+    db
+      .select()
+      .from(bookmarks)
+      .where(and(eq(bookmarks.userId, userId), eq(bookmarks.issueId, issueRow.id)))
+      .orderBy(asc(bookmarks.pageIndex)),
+  ]);
+
+  const progress = progressRows[0] ? toProgressDto(progressRows[0]) : null;
+
+  res.json({
+    issue: { ...toIssueDto(issueRow), progress },
+    series: {
+      id: seriesRow.id,
+      title: seriesRow.title,
+      mediaType: seriesRow.mediaType,
+      franchiseGroup: seriesRow.franchiseGroup ?? null,
+    },
+    prevIssueId: nav.prevIssueId,
+    nextIssueId: nav.nextIssueId,
+    pages,
+    progress,
+    bookmarks: bookmarkRows.map(toBookmarkDto),
+  });
+});
+
+mediaRouter.get('/:id/pages/:pageIndex/panels', async (req, res) => {
+  const id = getParam(req.params.id, 'id');
+  const rawIndex = getParam(req.params.pageIndex, 'pageIndex');
+  if (!/^\d+$/.test(rawIndex)) {
+    throw new HttpError(400, 'Page index must be a non-negative integer');
+  }
+  const pageIndex = Number.parseInt(rawIndex, 10);
+
+  const [issueRow] = await db.select().from(issues).where(eq(issues.id, id)).limit(1);
+  if (!issueRow) {
+    throw new HttpError(404, 'Issue not found');
+  }
+
+  const pages = parsePagesJson(issueRow.pagesJson);
+  const targetPage = pages[pageIndex];
+  if (!targetPage) {
+    throw new HttpError(404, `Page ${pageIndex} is out of range (0..${Math.max(0, pages.length - 1)})`);
+  }
+
+  try {
+    await fs.access(issueRow.filePath);
+  } catch {
+    throw new HttpError(404, 'Source comic file is currently unavailable on disk');
+  }
+
+  const trimmed = parseTrimFlag(req.query.trim);
+  const { panels, cached } = await getOrDetectPagePanels({
+    issue: issueRow,
+    page: targetPage,
+    trimmed,
+  });
+
+  res.setHeader('Cache-Control', 'private, max-age=604800');
+  res.json({
+    pageIndex,
+    trimmed,
+    cached,
+    panels,
+  });
+});
+
 mediaRouter.get('/:id/pages/:pageIndex', async (req, res) => {
   const id = getParam(req.params.id, 'id');
   const rawIndex = getParam(req.params.pageIndex, 'pageIndex');
@@ -94,8 +188,9 @@ mediaRouter.get('/:id/pages/:pageIndex', async (req, res) => {
 
   const width = clampPageWidth(req.query.width);
   const quality = clampPageQuality(req.query.quality);
+  const trim = parseTrimFlag(req.query.trim);
 
-  const expectedKey = buildPageCacheKey(issueRow.id, issueRow.fileMtimeMs, pageIndex, width, quality);
+  const expectedKey = buildPageCacheKey(issueRow.id, issueRow.fileMtimeMs, pageIndex, width, quality, trim);
   const etag = `"${expectedKey}"`;
   if (req.get('if-none-match') === etag) {
     res.status(304).end();
@@ -115,6 +210,7 @@ mediaRouter.get('/:id/pages/:pageIndex', async (req, res) => {
     page: targetPage,
     width,
     quality,
+    trim,
   });
 
   res.setHeader('Content-Type', 'image/webp');

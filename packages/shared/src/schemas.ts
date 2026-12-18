@@ -18,6 +18,47 @@ export type LibraryViewMode = z.infer<typeof LibraryViewModeSchema>;
 export const FileExtensionSchema = z.enum(['cbz', 'cbr', 'pdf']);
 export type FileExtension = z.infer<typeof FileExtensionSchema>;
 
+// --- Reader Preference Enums & Schema ---
+
+export const ReadingModeSchema = z.enum(['fit', 'scroll', 'panel']);
+export type ReadingMode = z.infer<typeof ReadingModeSchema>;
+
+export const FitModeSchema = z.enum(['screen', 'width', 'height', 'original']);
+export type FitMode = z.infer<typeof FitModeSchema>;
+
+export const SpreadModeSchema = z.enum(['auto', 'single', 'double']);
+export type SpreadMode = z.infer<typeof SpreadModeSchema>;
+
+export const BackdropModeSchema = z.enum(['dark', 'oled', 'sepia', 'night']);
+export type BackdropMode = z.infer<typeof BackdropModeSchema>;
+
+export const ScanFilterPresetSchema = z.enum(['original', 'vintage-crisp', 'high-contrast']);
+export type ScanFilterPreset = z.infer<typeof ScanFilterPresetSchema>;
+
+export const ReaderPreferencesSchema = z.object({
+  readingMode: ReadingModeSchema.default('fit'),
+  fitMode: FitModeSchema.default('screen'),
+  spreadMode: SpreadModeSchema.default('auto'),
+  offsetCover: z.boolean().default(false),
+  scrollPageGap: z.boolean().default(true),
+  panelShowFullFirst: z.boolean().default(true),
+  panelShowFullLast: z.boolean().default(false),
+  autoTrim: z.boolean().default(false),
+  backdrop: BackdropModeSchema.default('dark'),
+  filterPreset: ScanFilterPresetSchema.default('original'),
+  brightness: z.number().min(0.6).max(1.5).default(1),
+  contrast: z.number().min(0.6).max(1.8).default(1),
+  saturation: z.number().min(0).max(1.8).default(1),
+});
+export type ReaderPreferences = z.infer<typeof ReaderPreferencesSchema>;
+
+export const DEFAULT_READER_PREFERENCES: ReaderPreferences = ReaderPreferencesSchema.parse({});
+
+export const UpdateReaderPreferencesRequestSchema = ReaderPreferencesSchema.partial();
+export type UpdateReaderPreferencesRequest = z.infer<typeof UpdateReaderPreferencesRequestSchema>;
+
+// --- Core Entities ---
+
 export const UserSchema = z.object({
   id: z.string(),
   username: z.string(),
@@ -60,6 +101,27 @@ export const LibraryRootSchema = z.object({
 });
 export type LibraryRoot = z.infer<typeof LibraryRootSchema>;
 
+export const ReadingProgressSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  issueId: z.string(),
+  currentPage: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+  isCompleted: z.boolean(),
+  updatedAt: z.number().int(),
+});
+export type ReadingProgress = z.infer<typeof ReadingProgressSchema>;
+
+export const BookmarkSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  issueId: z.string(),
+  pageIndex: z.number().int().nonnegative(),
+  label: z.string().nullable(),
+  createdAt: z.number().int(),
+});
+export type Bookmark = z.infer<typeof BookmarkSchema>;
+
 export const SeriesSchema = z.object({
   id: z.string(),
   libraryRootId: z.string(),
@@ -78,6 +140,10 @@ export const SeriesSchema = z.object({
   metadataUpdatedAt: z.number().int().nullable(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
+  readIssueCount: z.number().int().nonnegative().optional(),
+  inProgressIssueCount: z.number().int().nonnegative().optional(),
+  progressPercent: z.number().int().min(0).max(100).optional(),
+  resumeIssueId: z.string().nullable().optional(),
 });
 export type Series = z.infer<typeof SeriesSchema>;
 
@@ -89,6 +155,9 @@ export const FranchiseGroupSchema = z.object({
   issueCount: z.number().int(),
   coverIssueId: z.string().nullable(),
   mediaTypes: z.array(MediaTypeSchema),
+  readIssueCount: z.number().int().nonnegative().optional(),
+  inProgressIssueCount: z.number().int().nonnegative().optional(),
+  progressPercent: z.number().int().min(0).max(100).optional(),
 });
 export type FranchiseGroup = z.infer<typeof FranchiseGroupSchema>;
 
@@ -105,6 +174,31 @@ export const IssuePageMetaSchema = z.object({
   height: z.number().positive().optional(),
 });
 export type IssuePageMeta = z.infer<typeof IssuePageMetaSchema>;
+
+export const ManifestPageSchema = z.object({
+  index: z.number().int().nonnegative(),
+  name: z.string(),
+  width: z.number().positive().nullable(),
+  height: z.number().positive().nullable(),
+  isWideSpread: z.boolean(),
+});
+export type ManifestPage = z.infer<typeof ManifestPageSchema>;
+
+export const PanelBoxSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  w: z.number().positive().max(1),
+  h: z.number().positive().max(1),
+});
+export type PanelBox = z.infer<typeof PanelBoxSchema>;
+
+export const PagePanelsResponseSchema = z.object({
+  pageIndex: z.number().int().nonnegative(),
+  trimmed: z.boolean(),
+  cached: z.boolean(),
+  panels: z.array(PanelBoxSchema).min(1),
+});
+export type PagePanelsResponse = z.infer<typeof PagePanelsResponseSchema>;
 
 export const IssueSchema = z.object({
   id: z.string(),
@@ -133,8 +227,12 @@ export const IssueSchema = z.object({
   externalId: z.string().nullable(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
+  progress: ReadingProgressSchema.nullable().optional(),
 });
 export type Issue = z.infer<typeof IssueSchema>;
+
+export const SeriesResumeStateSchema = z.enum(['start', 'continue', 'reread']);
+export type SeriesResumeState = z.infer<typeof SeriesResumeStateSchema>;
 
 export const SeriesDetailResponseSchema = z.object({
   series: SeriesSchema,
@@ -146,6 +244,9 @@ export const SeriesDetailResponseSchema = z.object({
       issueCount: z.number().int(),
     })
   ),
+  resumeIssueId: z.string().nullable(),
+  resumeIssueNumberText: z.string().nullable(),
+  resumeState: SeriesResumeStateSchema,
 });
 export type SeriesDetailResponse = z.infer<typeof SeriesDetailResponseSchema>;
 
@@ -163,16 +264,21 @@ export const IssueDetailResponseSchema = z.object({
 });
 export type IssueDetailResponse = z.infer<typeof IssueDetailResponseSchema>;
 
-export const ReadingProgressSchema = z.object({
-  id: z.string(),
-  userId: z.string(),
-  issueId: z.string(),
-  currentPage: z.number().int().nonnegative(),
-  totalPages: z.number().int().nonnegative(),
-  isCompleted: z.boolean(),
-  updatedAt: z.number().int(),
+export const IssueManifestResponseSchema = z.object({
+  issue: IssueSchema,
+  series: z.object({
+    id: z.string(),
+    title: z.string(),
+    mediaType: MediaTypeSchema,
+    franchiseGroup: z.string().nullable(),
+  }),
+  prevIssueId: z.string().nullable(),
+  nextIssueId: z.string().nullable(),
+  pages: z.array(ManifestPageSchema),
+  progress: ReadingProgressSchema.nullable(),
+  bookmarks: z.array(BookmarkSchema),
 });
-export type ReadingProgress = z.infer<typeof ReadingProgressSchema>;
+export type IssueManifestResponse = z.infer<typeof IssueManifestResponseSchema>;
 
 export const ScanStateSchema = z.enum(['idle', 'scanning', 'completed', 'error']);
 export type ScanState = z.infer<typeof ScanStateSchema>;
@@ -291,3 +397,35 @@ export const StartScanRequestSchema = z
   })
   .optional();
 export type StartScanRequest = z.infer<typeof StartScanRequestSchema>;
+
+export const ActivityDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'activityDate must be YYYY-MM-DD');
+
+export const UpdateProgressRequestSchema = z.object({
+  currentPage: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+  isCompleted: z.boolean().optional(),
+  activityDate: ActivityDateSchema.optional(),
+  pagesViewedDelta: z.number().int().min(0).max(50).optional(),
+});
+export type UpdateProgressRequest = z.infer<typeof UpdateProgressRequestSchema>;
+
+export const MarkProgressRequestSchema = z.object({
+  isCompleted: z.boolean(),
+  activityDate: ActivityDateSchema.optional(),
+});
+export type MarkProgressRequest = z.infer<typeof MarkProgressRequestSchema>;
+
+export const CreateBookmarkRequestSchema = z.object({
+  pageIndex: z.number().int().nonnegative(),
+  label: z.string().trim().max(120).nullable().optional(),
+});
+export type CreateBookmarkRequest = z.infer<typeof CreateBookmarkRequestSchema>;
+
+export const WIDE_SPREAD_RATIO = 1.15;
+
+export function isWideSpreadDimensions(width: number | null | undefined, height: number | null | undefined): boolean {
+  if (!width || !height || width <= 0 || height <= 0) return false;
+  return width > height * WIDE_SPREAD_RATIO;
+}

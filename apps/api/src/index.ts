@@ -9,11 +9,13 @@ import {
 } from './config.js';
 import { closeDatabase } from './db/index.js';
 import { initializeDatabase } from './db/init.js';
-import { pageCacheService } from './services/pageCacheService.js';
+import { shutdownCbrWorker } from './scanner/adapters/index.js';
+import { configureSharpMemoryLimits, pageCacheService } from './services/pageCacheService.js';
 
 async function main(): Promise<void> {
   ensureRuntimeDirs();
   clearTmpCacheDir();
+  configureSharpMemoryLimits();
   getJwtSecret();
 
   await initializeDatabase();
@@ -31,9 +33,10 @@ async function main(): Promise<void> {
     console.log(`[seanic-view] Received ${signal}, shutting down...`);
     server.close(async () => {
       try {
+        await shutdownCbrWorker();
         await closeDatabase();
       } catch (err) {
-        console.error('[seanic-view] Error closing database:', err);
+        console.error('[seanic-view] Error during shutdown:', err);
       }
       process.exit(0);
     });

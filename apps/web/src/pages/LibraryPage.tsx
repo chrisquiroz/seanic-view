@@ -1,4 +1,4 @@
-import { ArrowLeft, FolderOpen, Layers, LayoutGrid, Search, Settings, X } from 'lucide-react';
+import { ArrowLeft, Check, FolderOpen, Layers, LayoutGrid, Search, Settings, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { LibraryGridItem, LibraryViewMode, MediaFilter } from '@seanic-view/shared';
@@ -246,6 +246,13 @@ export function LibraryPage() {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {items.map((item) => {
             if (item.kind === 'franchise') {
+              const readCount = item.readIssueCount ?? 0;
+              const inProgCount = item.inProgressIssueCount ?? 0;
+              const pct = item.progressPercent ?? 0;
+              const hasProgress = readCount > 0 || inProgCount > 0;
+              const isAllRead = item.issueCount > 0 && readCount >= item.issueCount;
+              const barWidth = isAllRead ? 100 : Math.max(pct, inProgCount > 0 ? 8 : 0);
+
               return (
                 <button
                   key={`franchise-${item.name}`}
@@ -259,21 +266,48 @@ export function LibraryPage() {
                       <Layers className="h-2.5 w-2.5" />
                       Franchise
                     </span>
-                    <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-white/10 backdrop-blur-sm">
+                    {isAllRead ? (
+                      <span className="absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                        <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
+                        Read
+                      </span>
+                    ) : hasProgress ? (
+                      <span className="absolute bottom-2.5 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                        Reading
+                      </span>
+                    ) : null}
+                    <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-white/10 backdrop-blur-sm">
                       {item.seriesCount} series
                     </span>
+                    {hasProgress && (
+                      <div className="absolute inset-x-0 bottom-0 h-1 bg-black/60">
+                        <div
+                          className={`h-full ${isAllRead ? 'bg-emerald-500' : 'bg-accent'}`}
+                          style={{ width: `${barWidth}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="flex flex-1 flex-col justify-between p-3">
                     <h3 className="line-clamp-2 text-sm font-medium leading-snug text-ink group-hover:text-accent-hover">
                       {item.name}
                     </h3>
                     <p className="mt-1.5 text-xs text-ink-subtle">
-                      {item.issueCount} {item.issueCount === 1 ? 'issue' : 'issues'}
+                      {readCount > 0
+                        ? `${readCount}/${item.issueCount} read`
+                        : `${item.issueCount} ${item.issueCount === 1 ? 'issue' : 'issues'}`}
                     </p>
                   </div>
                 </button>
               );
             }
+
+            const readCount = item.readIssueCount ?? 0;
+            const inProgCount = item.inProgressIssueCount ?? 0;
+            const pct = item.progressPercent ?? 0;
+            const hasProgress = readCount > 0 || inProgCount > 0;
+            const isAllRead = item.issueCount > 0 && readCount >= item.issueCount;
+            const barWidth = isAllRead ? 100 : Math.max(pct, inProgCount > 0 ? 8 : 0);
 
             return (
               <Link
@@ -286,9 +320,27 @@ export function LibraryPage() {
                   <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-2 py-0.5 text-[10px] font-medium tracking-wide text-ink-muted uppercase ring-1 ring-white/10 backdrop-blur-sm">
                     {formatMediaTypeShort(item.mediaType)}
                   </span>
-                  <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-white/10 backdrop-blur-sm">
+                  {isAllRead ? (
+                    <span className="absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                      <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
+                      Read
+                    </span>
+                  ) : hasProgress ? (
+                    <span className="absolute bottom-2.5 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                      Reading
+                    </span>
+                  ) : null}
+                  <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-white/10 backdrop-blur-sm">
                     {item.issueCount}
                   </span>
+                  {hasProgress && (
+                    <div className="absolute inset-x-0 bottom-0 h-1 bg-black/60">
+                      <div
+                        className={`h-full ${isAllRead ? 'bg-emerald-500' : 'bg-accent'}`}
+                        style={{ width: `${barWidth}%` }}
+                      />
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-1 flex-col justify-between p-3">
                   <h3
@@ -298,11 +350,13 @@ export function LibraryPage() {
                     {item.title}
                   </h3>
                   <p className="mt-1.5 truncate text-xs text-ink-subtle">
-                    {item.franchiseGroup && item.franchiseGroup.toLowerCase() !== item.title.toLowerCase()
-                      ? item.franchiseGroup
-                      : item.startYear
-                        ? String(item.startYear)
-                        : `${item.issueCount} ${item.issueCount === 1 ? 'issue' : 'issues'}`}
+                    {readCount > 0 && !isAllRead
+                      ? `${readCount}/${item.issueCount} read`
+                      : item.franchiseGroup && item.franchiseGroup.toLowerCase() !== item.title.toLowerCase()
+                        ? item.franchiseGroup
+                        : item.startYear
+                          ? String(item.startYear)
+                          : `${item.issueCount} ${item.issueCount === 1 ? 'issue' : 'issues'}`}
                   </p>
                 </div>
               </Link>

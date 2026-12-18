@@ -1,38 +1,53 @@
-import { ArrowLeft, BookOpen, Layers, Loader2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowLeft, BookOpen, Check, CheckCircle2, Circle, Layers, Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { SeriesDetailResponse } from '@seanic-view/shared';
 import { CoverImage } from '../components/CoverImage';
-import { api, ApiError, formatIssueNumber, formatMediaTypeLabel } from '../lib/api';
+import {
+  api,
+  ApiError,
+  formatIssueNumber,
+  formatMediaTypeLabel,
+  getLocalActivityDate,
+} from '../lib/api';
 
 export function SeriesDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<SeriesDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [busyIssueId, setBusyIssueId] = useState<string | null>(null);
+
+  const loadSeries = useCallback(async (seriesId: string, showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    setError(null);
+    try {
+      const res = await api.library.getSeries(seriesId);
+      setData(res);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to load series');
+    } finally {
+      if (showSpinner) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!id) return;
-    let active = true;
-    setLoading(true);
-    setError(null);
+    void loadSeries(id, true);
+  }, [id, loadSeries]);
 
-    api.library
-      .getSeries(id)
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof ApiError ? err.message : 'Failed to load series');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [id]);
+  const handleToggleIssueRead = async (issueId: string, currentlyCompleted: boolean) => {
+    if (!id || busyIssueId) return;
+    setBusyIssueId(issueId);
+    try {
+      await api.reader.markProgress(issueId, !currentlyCompleted, getLocalActivityDate());
+      await loadSeries(id, false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to update read status');
+    } finally {
+      setBusyIssueId(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -43,7 +58,7 @@ export function SeriesDetailPage() {
     );
   }
 
-  if (error || !data) {
+  if (error && !data) {
     return (
       <div className="space-y-4">
         <Link
@@ -54,14 +69,28 @@ export function SeriesDetailPage() {
           Back to Library
         </Link>
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
-          {error ?? 'Series not found'}
+          {error}
         </div>
       </div>
     );
   }
 
-  const { series, issues, siblingSeries } = data;
-  const firstIssue = issues[0];
+  if (!data) return null;
+
+  const { series, issues, siblingSeries, resumeIssueId, resumeIssueNumberText, resumeState } = data;
+  const readCount = series.readIssueCount ?? 0;
+  const inProgCount = series.inProgressIssueCount ?? 0;
+  const seriesPct = series.progressPercent ?? 0;
+  const hasSeriesProgress = readCount > 0 || inProgCount > 0;
+  const isSeriesComplete = issues.length > 0 && readCount >= issues.length;
+
+  const resumeNum = formatIssueNumber(resumeIssueNumberText);
+  const ctaLabel =
+    resumeState === 'continue'
+      ? `Continue Reading${resumeNum ? ` · ${resumeNum}` : ''}`
+      : resumeState === 'reread'
+        ? `Re-read${resumeNum ? ` ${resumeNum}` : ''}`
+        : `Start Issue${resumeNum ? ` ${resumeNum}` : ''}`;
 
   return (
     <div className="space-y-8">
@@ -85,6 +114,12 @@ export function SeriesDetailPage() {
         )}
       </div>
 
+      {error && (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          {error}
+        </div>
+      )}
+
       {/* Hero */}
       <section className="flex flex-col gap-6 rounded-2xl border border-line bg-card p-5 sm:flex-row sm:p-6">
         <div className="w-40 shrink-0 self-center overflow-hidden rounded-xl border border-line shadow-lg sm:w-44 sm:self-start">
@@ -105,6 +140,12 @@ export function SeriesDetailPage() {
               {series.startYear && (
                 <span className="text-xs text-ink-subtle">{series.startYear}</span>
               )}
+              {isSeriesComplete && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+                  <Check className="h-3 w-3" />
+                  Completed
+                </span>
+              )}
             </div>
 
             <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
@@ -113,7 +154,21 @@ export function SeriesDetailPage() {
 
             <p className="mt-1.5 text-sm text-ink-muted">
               {issues.length} {issues.length === 1 ? 'issue' : 'issues'}
+              {hasSeriesProgress ? ` · ${readCount} of ${issues.length} read` : ''}
             </p>
+
+            {hasSeriesProgress && (
+              <div className="mt-3 max-w-sm">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-obsidian ring-1 ring-line">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      isSeriesComplete ? 'bg-emerald-500' : 'bg-accent'
+                    }`}
+                    style={{ width: `${isSeriesComplete ? 100 : Math.max(seriesPct, inProgCount > 0 ? 6 : 0)}%` }}
+                  />
+                </div>
+              </div>
+            )}
 
             {series.summary && (
               <p className="mt-4 max-w-3xl text-sm leading-relaxed text-ink-muted">{series.summary}</p>
@@ -121,16 +176,13 @@ export function SeriesDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {firstIssue && (
+            {resumeIssueId && (
               <Link
-                to={`/read/${encodeURIComponent(firstIssue.id)}`}
+                to={`/read/${encodeURIComponent(resumeIssueId)}`}
                 className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
               >
                 <BookOpen className="h-4 w-4" />
-                Start Reading
-                {formatIssueNumber(firstIssue.issueNumberText)
-                  ? ` ${formatIssueNumber(firstIssue.issueNumberText)}`
-                  : ''}
+                {ctaLabel}
               </Link>
             )}
           </div>
@@ -170,13 +222,25 @@ export function SeriesDetailPage() {
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {issues.map((issue) => {
               const numLabel = formatIssueNumber(issue.issueNumberText);
+              const prog = issue.progress ?? null;
+              const isRead = Boolean(prog?.isCompleted);
+              const isReading = Boolean(prog && !prog.isCompleted);
+              const pct = isRead
+                ? 100
+                : prog && issue.pageCount > 0
+                  ? Math.min(99, Math.max(4, Math.round(((prog.currentPage + 1) / issue.pageCount) * 100)))
+                  : 0;
+              const isBusy = busyIssueId === issue.id;
+
               return (
-                <Link
+                <div
                   key={issue.id}
-                  to={`/read/${encodeURIComponent(issue.id)}`}
                   className="group flex flex-col overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/40"
                 >
-                  <div className="relative aspect-[2/3] w-full overflow-hidden">
+                  <Link
+                    to={`/read/${encodeURIComponent(issue.id)}`}
+                    className="relative aspect-[2/3] w-full overflow-hidden"
+                  >
                     <CoverImage issueId={issue.id} alt={issue.title} />
                     {numLabel && (
                       <span className="absolute top-2 left-2 rounded-md bg-accent/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white shadow">
@@ -186,26 +250,75 @@ export function SeriesDetailPage() {
                     <span className="absolute top-2 right-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-ink-muted uppercase ring-1 ring-white/10 backdrop-blur-sm">
                       {issue.fileExtension}
                     </span>
-                    <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] tabular-nums text-ink ring-1 ring-white/10 backdrop-blur-sm">
+                    <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] tabular-nums text-ink ring-1 ring-white/10 backdrop-blur-sm">
                       {issue.pageCount}p
                     </span>
-                  </div>
-                  <div className="flex flex-1 flex-col justify-between p-3">
-                    <h3
-                      className="line-clamp-2 text-xs font-medium leading-snug text-ink group-hover:text-accent-hover sm:text-sm"
-                      title={issue.title}
-                    >
-                      {issue.title}
-                    </h3>
-                    {(issue.year || issue.volume !== null) && (
-                      <p className="mt-1 text-[11px] text-ink-subtle">
-                        {[issue.volume !== null ? `Vol. ${issue.volume}` : null, issue.year]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
+                    {(isRead || isReading) && (
+                      <div className="absolute inset-x-0 bottom-0 h-1 bg-black/60">
+                        <div
+                          className={`h-full ${isRead ? 'bg-emerald-500' : 'bg-accent'}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     )}
+                  </Link>
+
+                  <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+                    <div>
+                      <Link
+                        to={`/read/${encodeURIComponent(issue.id)}`}
+                        className="line-clamp-2 text-xs font-medium leading-snug text-ink group-hover:text-accent-hover sm:text-sm"
+                        title={issue.title}
+                      >
+                        {issue.title}
+                      </Link>
+                      {(issue.year || issue.volume !== null) && (
+                        <p className="mt-1 text-[11px] text-ink-subtle">
+                          {[issue.volume !== null ? `Vol. ${issue.volume}` : null, issue.year]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1 pt-0.5">
+                      {isRead ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          Read
+                        </span>
+                      ) : isReading ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-accent-hover">
+                          Reading · p.{(prog?.currentPage ?? 0) + 1}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-md bg-obsidian px-1.5 py-0.5 text-[10px] font-medium text-ink-subtle ring-1 ring-line">
+                          Unread
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleToggleIssueRead(issue.id, isRead)}
+                        title={isRead ? 'Mark as unread' : 'Mark as read'}
+                        aria-label={isRead ? `Mark ${issue.title} unread` : `Mark ${issue.title} read`}
+                        className={`rounded-md p-1 transition-colors disabled:opacity-40 ${
+                          isRead
+                            ? 'text-emerald-400 hover:bg-emerald-500/15'
+                            : 'text-ink-subtle hover:bg-card-hover hover:text-ink'
+                        }`}
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : isRead ? (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        ) : (
+                          <Circle className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
                   </div>
-                </Link>
+                </div>
               );
             })}
           </div>

@@ -90,6 +90,7 @@ export const issues = sqliteTable(
     year: integer('year'),
     pageCount: integer('page_count').notNull().default(0),
     pagesJson: text('pages_json').notNull().default('[]'),
+    dimensionsProbed: integer('dimensions_probed', { mode: 'boolean' }).notNull().default(false),
     coverPath: text('cover_path'),
     coverWidth: integer('cover_width'),
     coverHeight: integer('cover_height'),
@@ -129,7 +130,80 @@ export const readingProgress = sqliteTable(
   (table) => [uniqueIndex('idx_reading_progress_user_issue').on(table.userId, table.issueId)]
 );
 
+export const bookmarks = sqliteTable(
+  'bookmarks',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    issueId: text('issue_id')
+      .notNull()
+      .references(() => issues.id, { onDelete: 'cascade' }),
+    pageIndex: integer('page_index').notNull(),
+    label: text('label'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_bookmarks_user_issue_page').on(table.userId, table.issueId, table.pageIndex),
+    index('idx_bookmarks_user_issue').on(table.userId, table.issueId),
+  ]
+);
+
+export const userReadingActivity = sqliteTable(
+  'user_reading_activity',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    issueId: text('issue_id').references(() => issues.id, { onDelete: 'set null' }),
+    activityDate: text('activity_date').notNull(),
+    pagesViewed: integer('pages_viewed').notNull().default(0),
+    completedIssue: integer('completed_issue', { mode: 'boolean' }).notNull().default(false),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_user_reading_activity_unique').on(table.userId, table.issueId, table.activityDate),
+    index('idx_user_reading_activity_user_date').on(table.userId, table.activityDate),
+  ]
+);
+
+export const userPreferences = sqliteTable('user_preferences', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  preferencesJson: text('preferences_json').notNull().default('{}'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const pagePanels = sqliteTable(
+  'page_panels',
+  {
+    id: text('id').primaryKey(),
+    issueId: text('issue_id')
+      .notNull()
+      .references(() => issues.id, { onDelete: 'cascade' }),
+    pageIndex: integer('page_index').notNull(),
+    fileMtimeMs: integer('file_mtime_ms').notNull(),
+    trimmed: integer('trimmed', { mode: 'boolean' }).notNull().default(false),
+    panelsJson: text('panels_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_page_panels_key').on(
+      table.issueId,
+      table.pageIndex,
+      table.fileMtimeMs,
+      table.trimmed
+    ),
+    index('idx_page_panels_issue').on(table.issueId),
+  ]
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type LibraryRootRow = typeof libraryRoots.$inferSelect;
 export type SeriesRow = typeof series.$inferSelect;
 export type IssueRow = typeof issues.$inferSelect;
+export type ReadingProgressRow = typeof readingProgress.$inferSelect;
+export type BookmarkRow = typeof bookmarks.$inferSelect;

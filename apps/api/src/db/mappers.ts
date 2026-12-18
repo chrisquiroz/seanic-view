@@ -1,5 +1,5 @@
-import type { Issue, IssuePageMeta, Series } from '@seanic-view/shared';
-import type { IssueRow, SeriesRow } from './schema.js';
+import type { Bookmark, Issue, IssuePageMeta, ReadingProgress, Series } from '@seanic-view/shared';
+import type { BookmarkRow, IssueRow, ReadingProgressRow, SeriesRow } from './schema.js';
 
 export function toSeriesDto(row: SeriesRow): Series {
   return {
@@ -82,6 +82,29 @@ export function toIssueDto(row: IssueRow): Issue {
     externalId: row.externalId ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+export function toProgressDto(row: ReadingProgressRow): ReadingProgress {
+  return {
+    id: row.id,
+    userId: row.userId,
+    issueId: row.issueId,
+    currentPage: row.currentPage,
+    totalPages: row.totalPages,
+    isCompleted: row.isCompleted,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export function toBookmarkDto(row: BookmarkRow): Bookmark {
+  return {
+    id: row.id,
+    userId: row.userId,
+    issueId: row.issueId,
+    pageIndex: row.pageIndex,
+    label: row.label ?? null,
+    createdAt: row.createdAt,
   };
 }
 

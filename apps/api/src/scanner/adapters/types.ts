@@ -26,6 +26,7 @@ export interface ComicContainerAdapter {
   readonly format: DetectedFormat;
   inspect(filePath: string): Promise<ContainerInspectResult>;
   extractPage(filePath: string, page: IssuePageMeta, options?: ExtractPageOptions): Promise<ExtractedPage>;
+  probePageDimensions?(filePath: string, pages: IssuePageMeta[]): Promise<IssuePageMeta[]>;
 }
 
 const IMAGE_EXTENSIONS = new Set([
