@@ -1,0 +1,37 @@
+{
+  "name": "@seanic-view/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/index.js",
+    "db:generate": "drizzle-kit generate",
+    "db:push": "drizzle-kit push"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@seanic-view/shared": "*",
+    "cookie-parser": "^1.4.7",
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.3.0",
+    "fast-xml-parser": "^5.12.1",
+    "jsonwebtoken": "^9.0.2",
+    "mupdf": "^1.28.6",
+    "node-unrar-js": "^2.0.2",
+    "sharp": "^0.35.6",
+    "yauzl": "^3.2.0",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.8",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.9",
+    "@types/node": "^22.15.0",
+    "@types/yauzl": "^2.10.3",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.19.3"
+  }
+}

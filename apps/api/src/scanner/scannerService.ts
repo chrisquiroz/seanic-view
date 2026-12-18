@@ -1,0 +1,500 @@
+import crypto from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { eq } from 'drizzle-orm';
+import type { FileExtension, ScanErrorEntry, ScanStatus } from '@seanic-view/shared';
+import { coversCacheDir } from '../config.js';
+import { db } from '../db/index.js';
+import { compareIssues } from '../db/mappers.js';
+import { issues, libraryRoots, series, type LibraryRootRow } from '../db/schema.js';
+import { SUPPORTED_EXTENSIONS } from '../services/fsBrowserService.js';
+import { generateAndSaveCover, pageCacheService } from '../services/pageCacheService.js';
+import { HttpError } from '../utils/http.js';
+import { compareNatural, normalizeFsPath, pathKey } from '../utils/paths.js';
+import { inspectComicFile } from './adapters/index.js';
+import { parseIssueMetadata } from './metadataParser.js';
+import { buildHybridSeriesPlans } from './pathRules.js';
+
+const MAX_RECENT_ERRORS = 50;
+
+interface DiscoveredFile {
+  filePath: string;
+  fileKey: string;
+  folderPath: string;
+  folderKey: string;
+  fileName: string;
+  fileExtension: FileExtension;
+  fileSize: number;
+  fileMtimeMs: number;
+}
+
+interface StartScanOptions {
+  libraryRootId?: string;
+  forceRescan?: boolean;
+}
+
+function createInitialStatus(): ScanStatus {
+  return {
+    status: 'idle',
+    libraryRootId: null,
+    totalFiles: 0,
+    scannedFiles: 0,
+    addedCount: 0,
+    updatedCount: 0,
+    skippedCount: 0,
+    removedCount: 0,
+    errorCount: 0,
+    currentFile: null,
+    startedAt: null,
+    finishedAt: null,
+    recentErrors: [],
+  };
+}
+
+async function fileExists(targetPath: string): Promise<boolean> {
+  try {
+    await fs.access(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function walkSupportedFiles(
+  rootPath: string,
+  recordError: (file: string, message: string) => void
+): Promise<DiscoveredFile[]> {
+  const discovered: DiscoveredFile[] = [];
+  const queue: string[] = [normalizeFsPath(rootPath)];
+  const visitedDirs = new Set<string>([pathKey(rootPath)]);
+
+  while (queue.length > 0) {
+    const currentDir = queue.shift()!;
+    let entries;
+    try {
+      entries = await fs.readdir(currentDir, { withFileTypes: true });
+    } catch (err) {
+      recordError(currentDir, `Unable to read folder: ${(err as Error).message}`);
+      continue;
+    }
+
+    entries.sort((a, b) => compareNatural(a.name, b.name));
+
+    for (const entry of entries) {
+      const name = entry.name;
+      if (name.startsWith('.')) continue;
+      const lower = name.toLowerCase();
+      if (lower === '__macosx') continue;
+
+      const fullPath = normalizeFsPath(path.join(currentDir, name));
+
+      let isDir = entry.isDirectory();
+      let isFile = entry.isFile();
+      if (entry.isSymbolicLink()) {
+        try {
+          const st = await fs.stat(fullPath);
+          isDir = st.isDirectory();
+          isFile = st.isFile();
+        } catch {
+          continue;
+        }
+      }
+
+      if (isDir) {
+        const dirKey = pathKey(fullPath);
+        if (!visitedDirs.has(dirKey)) {
+          visitedDirs.add(dirKey);
+          queue.push(fullPath);
+        }
+        continue;
+      }
+
+      if (!isFile) continue;
+
+      const ext = path.extname(lower);
+      if (!SUPPORTED_EXTENSIONS.has(ext)) continue;
+
+      try {
+        const stat = await fs.stat(fullPath);
+        discovered.push({
+          filePath: fullPath,
+          fileKey: pathKey(fullPath),
+          folderPath: currentDir,
+          folderKey: pathKey(currentDir),
+          fileName: name,
+          fileExtension: ext.slice(1) as FileExtension,
+          fileSize: stat.size,
+          fileMtimeMs: Math.trunc(stat.mtimeMs),
+        });
+      } catch (err) {
+        recordError(fullPath, `Unable to stat file: ${(err as Error).message}`);
+      }
+    }
+  }
+
+  return discovered;
+}
+
+class ScannerService {
+  private readonly emitter = new EventEmitter();
+  private status: ScanStatus = createInitialStatus();
+  private running = false;
+
+  constructor() {
+    this.emitter.setMaxListeners(50);
+  }
+
+  public getStatus(): ScanStatus {
+    return {
+      ...this.status,
+      recentErrors: [...this.status.recentErrors],
+    };
+  }
+
+  public subscribe(listener: (snapshot: ScanStatus) => void): () => void {
+    this.emitter.on('status', listener);
+    return () => {
+      this.emitter.off('status', listener);
+    };
+  }
+
+  private emitStatus(): void {
+    this.emitter.emit('status', this.getStatus());
+  }
+
+  private recordError(file: string, message: string): void {
+    this.status.errorCount += 1;
+    const entry: ScanErrorEntry = { file, message };
+    this.status.recentErrors.push(entry);
+    if (this.status.recentErrors.length > MAX_RECENT_ERRORS) {
+      this.status.recentErrors.shift();
+    }
+  }
+
+  public async startScan(options: StartScanOptions = {}): Promise<ScanStatus> {
+    if (this.running) {
+      throw new HttpError(409, 'A library scan is already in progress', this.getStatus());
+    }
+
+    let roots: LibraryRootRow[];
+    if (options.libraryRootId) {
+      const [root] = await db
+        .select()
+        .from(libraryRoots)
+        .where(eq(libraryRoots.id, options.libraryRootId))
+        .limit(1);
+      if (!root) {
+        throw new HttpError(404, 'Library root not found');
+      }
+      roots = [root];
+    } else {
+      roots = await db.select().from(libraryRoots);
+    }
+
+    this.running = true;
+    this.status = {
+      status: 'scanning',
+      libraryRootId: options.libraryRootId ?? null,
+      totalFiles: 0,
+      scannedFiles: 0,
+      addedCount: 0,
+      updatedCount: 0,
+      skippedCount: 0,
+      removedCount: 0,
+      errorCount: 0,
+      currentFile: null,
+      startedAt: Date.now(),
+      finishedAt: null,
+      recentErrors: [],
+    };
+    this.emitStatus();
+
+    void this.executeScan(roots, Boolean(options.forceRescan)).finally(() => {
+      this.running = false;
+      this.emitStatus();
+    });
+
+    return this.getStatus();
+  }
+
+  private async executeScan(roots: LibraryRootRow[], forceRescan: boolean): Promise<void> {
+    try {
+      // Phase A: discover accessible roots & supported files so totalFiles is accurate
+      const discoveredByRoot: Array<{ root: LibraryRootRow; files: DiscoveredFile[] }> = [];
+
+      for (const root of roots) {
+        const normalizedRoot = normalizeFsPath(root.path);
+        let rootAccessible = false;
+        try {
+          const st = await fs.stat(normalizedRoot);
+          rootAccessible = st.isDirectory();
+        } catch {
+          rootAccessible = false;
+        }
+
+        if (!rootAccessible) {
+          // Unmounted-drive guard: do not purge existing DB records when a root is offline
+          this.recordError(
+            normalizedRoot,
+            `Library root "${root.name}" is unavailable or unmounted; skipping cleanup to protect library data.`
+          );
+          this.emitStatus();
+          continue;
+        }
+
+        const files = await walkSupportedFiles(normalizedRoot, (file, msg) => this.recordError(file, msg));
+        discoveredByRoot.push({ root: { ...root, path: normalizedRoot }, files });
+        this.status.totalFiles += files.length;
+        this.emitStatus();
+      }
+
+      // Phase B: process sequentially (concurrency 1) to keep RAM flat on ~100 GB libraries
+      for (const { root, files } of discoveredByRoot) {
+        await this.scanRoot(root, files, forceRescan);
+      }
+
+      this.status.currentFile = null;
+      this.status.finishedAt = Date.now();
+      this.status.status = 'completed';
+    } catch (err) {
+      this.recordError('scanner', (err as Error).message || 'Unexpected scan failure');
+      this.status.currentFile = null;
+      this.status.finishedAt = Date.now();
+      this.status.status = 'error';
+    }
+  }
+
+  private async scanRoot(root: LibraryRootRow, files: DiscoveredFile[], forceRescan: boolean): Promise<void> {
+    const foldersWithFiles = [...new Set(files.map((f) => f.folderPath))];
+    const plans = buildHybridSeriesPlans(root.path, root.name, foldersWithFiles);
+
+    const existingSeriesRows = await db
+      .select()
+      .from(series)
+      .where(eq(series.libraryRootId, root.id));
+    const existingSeriesByKey = new Map(existingSeriesRows.map((row) => [pathKey(row.folderPath), row]));
+
+    const seriesIdByFolderKey = new Map<string, string>();
+    const now = Date.now();
+
+    // Upsert planned series (handling Windows case-insensitive folder keys cleanly)
+    for (const [folderKey, plan] of plans.entries()) {
+      const existing = existingSeriesByKey.get(folderKey);
+      if (existing) {
+        seriesIdByFolderKey.set(folderKey, existing.id);
+        const needsUpdate =
+          existing.title !== plan.title ||
+          existing.sortTitle !== plan.sortTitle ||
+          (existing.franchiseGroup ?? null) !== plan.franchiseGroup ||
+          existing.mediaType !== root.mediaType ||
+          existing.folderPath !== plan.folderPath;
+        if (needsUpdate) {
+          await db
+            .update(series)
+            .set({
+              title: plan.title,
+              sortTitle: plan.sortTitle,
+              franchiseGroup: plan.franchiseGroup,
+              mediaType: root.mediaType,
+              folderPath: plan.folderPath,
+              updatedAt: now,
+            })
+            .where(eq(series.id, existing.id));
+        }
+      } else {
+        const newSeriesId = crypto.randomUUID();
+        await db.insert(series).values({
+          id: newSeriesId,
+          libraryRootId: root.id,
+          mediaType: root.mediaType,
+          title: plan.title,
+          sortTitle: plan.sortTitle,
+          franchiseGroup: plan.franchiseGroup,
+          folderPath: plan.folderPath,
+          coverIssueId: null,
+          issueCount: 0,
+          summary: null,
+          publisher: null,
+          startYear: null,
+          externalSource: null,
+          externalId: null,
+          metadataUpdatedAt: null,
+          createdAt: now,
+          updatedAt: now,
+        });
+        seriesIdByFolderKey.set(folderKey, newSeriesId);
+      }
+    }
+
+    const existingIssueRows = await db
+      .select()
+      .from(issues)
+      .where(eq(issues.libraryRootId, root.id));
+    const existingIssueByKey = new Map(existingIssueRows.map((row) => [pathKey(row.filePath), row]));
+    const seenFileKeys = new Set<string>();
+
+    for (const file of files) {
+      seenFileKeys.add(file.fileKey);
+      this.status.currentFile = file.fileName;
+      this.emitStatus();
+
+      const targetSeriesId = seriesIdByFolderKey.get(file.folderKey);
+      if (!targetSeriesId) {
+        this.status.scannedFiles += 1;
+        this.recordError(file.filePath, 'Could not resolve parent series for file');
+        continue;
+      }
+
+      const existing = existingIssueByKey.get(file.fileKey);
+      if (existing && !forceRescan) {
+        const sameStat =
+          existing.fileSize === file.fileSize &&
+          existing.fileMtimeMs === file.fileMtimeMs &&
+          existing.seriesId === targetSeriesId;
+        const coverPresent =
+          existing.pageCount === 0 ||
+          (existing.coverPath !== null && (await fileExists(path.join(coversCacheDir, existing.coverPath))));
+
+        if (sameStat && coverPresent) {
+          // Keep stored casing synced if renamed only in letter case on Windows
+          if (existing.filePath !== file.filePath || existing.fileName !== file.fileName) {
+            await db
+              .update(issues)
+              .set({ filePath: file.filePath, fileName: file.fileName, updatedAt: Date.now() })
+              .where(eq(issues.id, existing.id));
+          }
+          this.status.skippedCount += 1;
+          this.status.scannedFiles += 1;
+          continue;
+        }
+      }
+
+      try {
+        const inspected = await inspectComicFile(file.filePath);
+        if (inspected.pages.length === 0) {
+          this.recordError(file.filePath, 'Archive or PDF contains no readable pages');
+          this.status.scannedFiles += 1;
+          continue;
+        }
+
+        const meta = parseIssueMetadata(file.fileName, inspected.comicInfoXml);
+        const issueId = existing ? existing.id : crypto.randomUUID();
+        const coverIdx =
+          meta.coverPageIndex !== null && meta.coverPageIndex < inspected.pages.length
+            ? meta.coverPageIndex
+            : 0;
+        const coverPage = inspected.pages[coverIdx] ?? inspected.pages[0]!;
+
+        let coverPath: string | null = existing?.coverPath ?? null;
+        let coverWidth: number | null = existing?.coverWidth ?? null;
+        let coverHeight: number | null = existing?.coverHeight ?? null;
+
+        try {
+          const renderedCover = await generateAndSaveCover(issueId, file.filePath, coverPage);
+          coverPath = renderedCover.coverFileName;
+          coverWidth = renderedCover.width;
+          coverHeight = renderedCover.height;
+        } catch (coverErr) {
+          this.recordError(file.filePath, `Cover extraction warning: ${(coverErr as Error).message}`);
+        }
+
+        const ts = Date.now();
+        const payload = {
+          seriesId: targetSeriesId,
+          libraryRootId: root.id,
+          filePath: file.filePath,
+          fileName: file.fileName,
+          fileExtension: file.fileExtension,
+          fileSize: file.fileSize,
+          fileMtimeMs: file.fileMtimeMs,
+          title: meta.title,
+          issueNumberText: meta.issueNumberText,
+          issueNumberSort: meta.issueNumberSort,
+          volume: meta.volume,
+          year: meta.year,
+          pageCount: inspected.pages.length,
+          pagesJson: JSON.stringify(inspected.pages),
+          coverPath,
+          coverWidth,
+          coverHeight,
+          summary: meta.summary,
+          writer: meta.writer,
+          penciller: meta.penciller,
+          publisher: meta.publisher,
+          tags: JSON.stringify(meta.tags),
+          hasComicInfo: meta.hasComicInfo,
+          updatedAt: ts,
+        };
+
+        if (existing) {
+          await db.update(issues).set(payload).where(eq(issues.id, existing.id));
+          await pageCacheService.evictIssues([existing.id]);
+          this.status.updatedCount += 1;
+        } else {
+          await db.insert(issues).values({
+            id: issueId,
+            ...payload,
+            externalSource: null,
+            externalId: null,
+            createdAt: ts,
+          });
+          this.status.addedCount += 1;
+        }
+      } catch (err) {
+        this.recordError(file.filePath, (err as Error).message || 'Failed to inspect comic file');
+      }
+
+      this.status.scannedFiles += 1;
+      this.emitStatus();
+    }
+
+    // Remove stale DB records for files no longer on disk (never touches source files)
+    const staleIssues = existingIssueRows.filter((row) => !seenFileKeys.has(pathKey(row.filePath)));
+    if (staleIssues.length > 0) {
+      const staleIds: string[] = [];
+      for (const stale of staleIssues) {
+        await db.delete(issues).where(eq(issues.id, stale.id));
+        staleIds.push(stale.id);
+        if (stale.coverPath) {
+          await fs.unlink(path.join(coversCacheDir, stale.coverPath)).catch(() => undefined);
+        }
+      }
+      await pageCacheService.evictIssues(staleIds);
+      this.status.removedCount += staleIssues.length;
+    }
+
+    // Refresh series counts, representative covers, and backfill publisher/year/summary
+    const rootSeries = await db.select().from(series).where(eq(series.libraryRootId, root.id));
+    for (const s of rootSeries) {
+      const sIssues = await db.select().from(issues).where(eq(issues.seriesId, s.id));
+      if (sIssues.length === 0) {
+        await db.delete(series).where(eq(series.id, s.id));
+        continue;
+      }
+      sIssues.sort(compareIssues);
+      const first = sIssues[0]!;
+      const coverIssue = sIssues.find((i) => i.coverPath !== null) ?? first;
+      const years = sIssues.map((i) => i.year).filter((y): y is number => y !== null);
+      const startYear = years.length > 0 ? Math.min(...years) : null;
+      const publisher = s.publisher ?? sIssues.find((i) => i.publisher)?.publisher ?? null;
+      const summary = s.summary ?? first.summary ?? null;
+
+      await db
+        .update(series)
+        .set({
+          issueCount: sIssues.length,
+          coverIssueId: coverIssue.id,
+          startYear,
+          publisher,
+          summary,
+          updatedAt: Date.now(),
+        })
+        .where(eq(series.id, s.id));
+    }
+
+    this.emitStatus();
+  }
+}
+
+export const scannerService = new ScannerService();

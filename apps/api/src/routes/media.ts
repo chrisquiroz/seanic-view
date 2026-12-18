@@ -1,0 +1,126 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { eq } from 'drizzle-orm';
+import { Router } from 'express';
+import { requireAuth } from '../auth/middleware.js';
+import { coversCacheDir } from '../config.js';
+import { db } from '../db/index.js';
+import { parsePagesJson } from '../db/mappers.js';
+import { issues } from '../db/schema.js';
+import {
+  buildPageCacheKey,
+  clampPageQuality,
+  clampPageWidth,
+  generateAndSaveCover,
+  pageCacheService,
+} from '../services/pageCacheService.js';
+import { getParam, HttpError } from '../utils/http.js';
+
+export const mediaRouter = Router();
+
+mediaRouter.use(requireAuth);
+
+mediaRouter.get('/:id/cover', async (req, res) => {
+  const id = getParam(req.params.id, 'id');
+  const [issueRow] = await db.select().from(issues).where(eq(issues.id, id)).limit(1);
+  if (!issueRow) {
+    throw new HttpError(404, 'Issue not found');
+  }
+
+  const etag = `"cover-${issueRow.id}-${Math.trunc(issueRow.fileMtimeMs)}"`;
+  if (req.get('if-none-match') === etag) {
+    res.status(304).end();
+    return;
+  }
+
+  let coverFile = issueRow.coverPath ? path.join(coversCacheDir, issueRow.coverPath) : null;
+  let coverBuffer: Buffer | null = null;
+
+  if (coverFile) {
+    try {
+      coverBuffer = await fs.readFile(coverFile);
+    } catch {
+      coverBuffer = null;
+    }
+  }
+
+  if (!coverBuffer) {
+    const pages = parsePagesJson(issueRow.pagesJson);
+    const firstPage = pages[0];
+    if (!firstPage) {
+      throw new HttpError(404, 'No cover available for this issue');
+    }
+
+    const generated = await generateAndSaveCover(issueRow.id, issueRow.filePath, firstPage);
+    coverFile = path.join(coversCacheDir, generated.coverFileName);
+    coverBuffer = await fs.readFile(coverFile);
+
+    await db
+      .update(issues)
+      .set({
+        coverPath: generated.coverFileName,
+        coverWidth: generated.width,
+        coverHeight: generated.height,
+        updatedAt: Date.now(),
+      })
+      .where(eq(issues.id, issueRow.id));
+  }
+
+  res.setHeader('Content-Type', 'image/webp');
+  res.setHeader('ETag', etag);
+  res.setHeader('Cache-Control', 'private, max-age=604800');
+  res.setHeader('Content-Length', String(coverBuffer.byteLength));
+  res.send(coverBuffer);
+});
+
+mediaRouter.get('/:id/pages/:pageIndex', async (req, res) => {
+  const id = getParam(req.params.id, 'id');
+  const rawIndex = getParam(req.params.pageIndex, 'pageIndex');
+  if (!/^\d+$/.test(rawIndex)) {
+    throw new HttpError(400, 'Page index must be a non-negative integer');
+  }
+  const pageIndex = Number.parseInt(rawIndex, 10);
+
+  const [issueRow] = await db.select().from(issues).where(eq(issues.id, id)).limit(1);
+  if (!issueRow) {
+    throw new HttpError(404, 'Issue not found');
+  }
+
+  const pages = parsePagesJson(issueRow.pagesJson);
+  const targetPage = pages[pageIndex];
+  if (!targetPage) {
+    throw new HttpError(404, `Page ${pageIndex} is out of range (0..${Math.max(0, pages.length - 1)})`);
+  }
+
+  const width = clampPageWidth(req.query.width);
+  const quality = clampPageQuality(req.query.quality);
+
+  const expectedKey = buildPageCacheKey(issueRow.id, issueRow.fileMtimeMs, pageIndex, width, quality);
+  const etag = `"${expectedKey}"`;
+  if (req.get('if-none-match') === etag) {
+    res.status(304).end();
+    return;
+  }
+
+  try {
+    await fs.access(issueRow.filePath);
+  } catch {
+    throw new HttpError(404, 'Source comic file is currently unavailable on disk');
+  }
+
+  const { buffer, hit } = await pageCacheService.getOrRenderPage({
+    issueId: issueRow.id,
+    filePath: issueRow.filePath,
+    fileMtimeMs: issueRow.fileMtimeMs,
+    page: targetPage,
+    width,
+    quality,
+  });
+
+  res.setHeader('Content-Type', 'image/webp');
+  res.setHeader('ETag', etag);
+  res.setHeader('X-Cache', hit ? 'HIT' : 'MISS');
+  res.setHeader('Cache-Control', 'private, max-age=604800, immutable');
+  res.setHeader('Content-Length', String(buffer.byteLength));
+  res.send(buffer);
+});

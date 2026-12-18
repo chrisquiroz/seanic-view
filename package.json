@@ -1,0 +1,21 @@
+{
+  "name": "seanic-view",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @seanic-view/shared && concurrently -k -n shared,api,web -c cyan,green,magenta \"npm run dev -w @seanic-view/shared\" \"npm run dev -w @seanic-view/api\" \"npm run dev -w @seanic-view/web\"",
+    "build": "npm run build -w @seanic-view/shared && npm run build -w @seanic-view/api && npm run build -w @seanic-view/web",
+    "typecheck": "npm run build -w @seanic-view/shared && npm run typecheck -w @seanic-view/api && npm run typecheck -w @seanic-view/web",
+    "start": "npm run start -w @seanic-view/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.3"
+  }
+}

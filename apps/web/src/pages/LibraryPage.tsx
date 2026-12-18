@@ -1,0 +1,315 @@
+import { ArrowLeft, FolderOpen, Layers, LayoutGrid, Search, Settings, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import type { LibraryGridItem, LibraryViewMode, MediaFilter } from '@seanic-view/shared';
+import { CoverImage } from '../components/CoverImage';
+import { useAuth } from '../context/AuthContext';
+import { api, ApiError, formatMediaTypeShort } from '../lib/api';
+
+const MEDIA_PILLS: Array<{ value: MediaFilter; label: string }> = [
+  { value: 'ALL', label: 'All' },
+  { value: 'COMIC', label: 'Comics' },
+  { value: 'STRIP', label: 'Comic Strips' },
+  { value: 'MAGAZINE', label: 'Magazines' },
+];
+
+export function LibraryPage() {
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const rawMedia = (searchParams.get('media') ?? 'ALL').toUpperCase();
+  const mediaType: MediaFilter =
+    rawMedia === 'COMIC' || rawMedia === 'STRIP' || rawMedia === 'MAGAZINE' ? rawMedia : 'ALL';
+  const viewMode: LibraryViewMode = searchParams.get('view') === 'franchise' ? 'franchise' : 'series';
+  const activeFranchise = searchParams.get('franchise');
+
+  const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '');
+  const [debouncedQuery, setDebouncedQuery] = useState(searchParams.get('q') ?? '');
+
+  const [items, setItems] = useState<LibraryGridItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchInput.trim());
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+
+    api.library
+      .list({
+        mediaType,
+        view: activeFranchise ? 'series' : viewMode,
+        q: debouncedQuery || undefined,
+        franchise: activeFranchise,
+      })
+      .then((res) => {
+        if (active) setItems(res.items);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof ApiError ? err.message : 'Failed to load library');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [mediaType, viewMode, debouncedQuery, activeFranchise]);
+
+  const updateParams = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, val] of Object.entries(patch)) {
+      if (val === null || val === '') next.delete(key);
+      else next.set(key, val);
+    }
+    setSearchParams(next, { replace: false });
+  };
+
+  const hasFilters = mediaType !== 'ALL' || debouncedQuery.length > 0 || Boolean(activeFranchise);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          {activeFranchise ? (
+            <button
+              type="button"
+              onClick={() => updateParams({ franchise: null, view: 'franchise' })}
+              className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-accent-hover transition-colors hover:text-ink"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Franchises
+            </button>
+          ) : null}
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+            {activeFranchise ? activeFranchise : 'Library'}
+          </h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            {loading
+              ? 'Loading collection…'
+              : activeFranchise
+                ? `${items.length} series in this franchise`
+                : `${items.length} ${items.length === 1 ? 'title' : 'titles'} shown`}
+          </p>
+        </div>
+
+        {/* Search Input */}
+        <div className="relative w-full lg:w-80">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search series, franchises, publishers…"
+            aria-label="Search library"
+            className="w-full rounded-xl border border-line bg-card py-2.5 pr-9 pl-10 text-sm text-ink placeholder:text-ink-subtle transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => setSearchInput('')}
+              aria-label="Clear search"
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-ink-subtle hover:text-ink"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Media Type Pills */}
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by media type">
+          {MEDIA_PILLS.map((pill) => {
+            const active = mediaType === pill.value;
+            return (
+              <button
+                key={pill.value}
+                type="button"
+                onClick={() => updateParams({ media: pill.value === 'ALL' ? null : pill.value })}
+                className={[
+                  'rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors',
+                  active
+                    ? 'bg-accent text-white shadow-sm'
+                    : 'border border-line bg-card text-ink-muted hover:border-line-strong hover:text-ink',
+                ].join(' ')}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Series / Franchise Toggle */}
+        {!activeFranchise && (
+          <div
+            className="inline-flex rounded-xl border border-line bg-card p-1"
+            role="group"
+            aria-label="Browse grouping"
+          >
+            <button
+              type="button"
+              onClick={() => updateParams({ view: null })}
+              className={[
+                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                viewMode === 'series'
+                  ? 'bg-card-hover text-ink ring-1 ring-line-strong'
+                  : 'text-ink-muted hover:text-ink',
+              ].join(' ')}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Series
+            </button>
+            <button
+              type="button"
+              onClick={() => updateParams({ view: 'franchise' })}
+              className={[
+                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                viewMode === 'franchise'
+                  ? 'bg-card-hover text-ink ring-1 ring-line-strong'
+                  : 'text-ink-muted hover:text-ink',
+              ].join(' ')}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              Franchises
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Error */}
+      {error && (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          {error}
+        </div>
+      )}
+
+      {/* Grid */}
+      {loading ? (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {Array.from({ length: 12 }).map((_, idx) => (
+            <div key={idx} className="overflow-hidden rounded-xl border border-line bg-card">
+              <div className="aspect-[2/3] animate-pulse bg-[#181D28]" />
+              <div className="space-y-2 p-3">
+                <div className="h-3.5 w-4/5 animate-pulse rounded bg-[#1E2433]" />
+                <div className="h-3 w-1/2 animate-pulse rounded bg-[#181D28]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-card/50 px-6 py-20 text-center">
+          <FolderOpen className="h-10 w-10 text-ink-subtle/70" strokeWidth={1.5} />
+          <h2 className="mt-4 text-base font-semibold text-ink">
+            {hasFilters ? 'No matching titles' : 'Your library is empty'}
+          </h2>
+          <p className="mt-1.5 max-w-md text-sm text-ink-muted">
+            {hasFilters
+              ? 'Try clearing your search or switching the media-type filter.'
+              : user?.role === 'ADMIN'
+                ? 'Add a comic, strip, or magazine folder in Admin Settings and click Scan Now to build your library.'
+                : 'Ask your administrator to add and scan a library folder.'}
+          </p>
+          {hasFilters ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput('');
+                setDebouncedQuery('');
+                setSearchParams({});
+              }}
+              className="mt-5 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-card-hover"
+            >
+              Reset filters
+            </button>
+          ) : user?.role === 'ADMIN' ? (
+            <Link
+              to="/admin"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+            >
+              <Settings className="h-4 w-4" />
+              Open Admin Settings
+            </Link>
+          ) : null}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {items.map((item) => {
+            if (item.kind === 'franchise') {
+              return (
+                <button
+                  key={`franchise-${item.name}`}
+                  type="button"
+                  onClick={() => updateParams({ franchise: item.name, view: 'franchise' })}
+                  className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-card text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/40"
+                >
+                  <div className="relative aspect-[2/3] w-full overflow-hidden">
+                    <CoverImage issueId={item.coverIssueId} alt={item.name} />
+                    <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-accent/90 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase shadow">
+                      <Layers className="h-2.5 w-2.5" />
+                      Franchise
+                    </span>
+                    <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-white/10 backdrop-blur-sm">
+                      {item.seriesCount} series
+                    </span>
+                  </div>
+                  <div className="flex flex-1 flex-col justify-between p-3">
+                    <h3 className="line-clamp-2 text-sm font-medium leading-snug text-ink group-hover:text-accent-hover">
+                      {item.name}
+                    </h3>
+                    <p className="mt-1.5 text-xs text-ink-subtle">
+                      {item.issueCount} {item.issueCount === 1 ? 'issue' : 'issues'}
+                    </p>
+                  </div>
+                </button>
+              );
+            }
+
+            return (
+              <Link
+                key={item.id}
+                to={`/series/${encodeURIComponent(item.id)}`}
+                className="group flex flex-col overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/40"
+              >
+                <div className="relative aspect-[2/3] w-full overflow-hidden">
+                  <CoverImage issueId={item.coverIssueId} alt={item.title} />
+                  <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-2 py-0.5 text-[10px] font-medium tracking-wide text-ink-muted uppercase ring-1 ring-white/10 backdrop-blur-sm">
+                    {formatMediaTypeShort(item.mediaType)}
+                  </span>
+                  <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-white/10 backdrop-blur-sm">
+                    {item.issueCount}
+                  </span>
+                </div>
+                <div className="flex flex-1 flex-col justify-between p-3">
+                  <h3
+                    className="line-clamp-2 text-sm font-medium leading-snug text-ink group-hover:text-accent-hover"
+                    title={item.title}
+                  >
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 truncate text-xs text-ink-subtle">
+                    {item.franchiseGroup && item.franchiseGroup.toLowerCase() !== item.title.toLowerCase()
+                      ? item.franchiseGroup
+                      : item.startYear
+                        ? String(item.startYear)
+                        : `${item.issueCount} ${item.issueCount === 1 ? 'issue' : 'issues'}`}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
