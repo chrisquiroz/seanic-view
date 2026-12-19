@@ -20,6 +20,7 @@ export const dbUrl = pathToFileURL(dbPath).href;
 
 export const cacheDir = path.join(dataDir, 'cache');
 export const coversCacheDir = path.join(cacheDir, 'covers');
+export const customCoversCacheDir = path.join(cacheDir, 'custom-covers');
 export const pagesCacheDir = path.join(cacheDir, 'pages');
 export const tmpCacheDir = path.join(cacheDir, 'tmp');
 export const jwtSecretPath = path.join(dataDir, '.jwt-secret');
@@ -42,7 +43,7 @@ export const cookieSecureOverride =
       : null;
 
 export function ensureRuntimeDirs(): void {
-  for (const dir of [dataDir, cacheDir, coversCacheDir, pagesCacheDir, tmpCacheDir]) {
+  for (const dir of [dataDir, cacheDir, coversCacheDir, customCoversCacheDir, pagesCacheDir, tmpCacheDir]) {
     fs.mkdirSync(dir, { recursive: true });
   }
 }

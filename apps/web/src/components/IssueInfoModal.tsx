@@ -1,4 +1,4 @@
-import { BookOpen, Calendar, Heart, Plus, X } from 'lucide-react';
+import { BookOpen, Calendar, Heart, Lock, Pencil, Plus, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Issue, UserIssueMeta } from '@seanic-view/shared';
 import { formatIssueNumber } from '../lib/api';
@@ -8,9 +8,11 @@ import { StarRating } from './StarRating';
 interface IssueInfoModalProps {
   issue: Issue | null;
   seriesTitle: string;
+  isAdmin?: boolean;
   onClose: () => void;
   onUpdateMeta: (issueId: string, patch: { isFavorite?: boolean; rating?: number | null }) => void;
   onAddToShelf: (issue: Issue) => void;
+  onEditMetadata?: (issue: Issue) => void;
 }
 
 function splitPeople(raw: string | null): string[] {
@@ -53,9 +55,11 @@ function TagGroup({
 export function IssueInfoModal({
   issue,
   seriesTitle,
+  isAdmin = false,
   onClose,
   onUpdateMeta,
   onAddToShelf,
+  onEditMetadata,
 }: IssueInfoModalProps) {
   if (!issue) return null;
 
@@ -120,6 +124,15 @@ export function IssueInfoModal({
                       {sourceLabel}
                     </span>
                   )}
+                  {issue.metadataLocked && (
+                    <span
+                      title="Metadata locked against automatic overwrites"
+                      className="inline-flex items-center gap-0.5 rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-text"
+                    >
+                      <Lock className="h-2.5 w-2.5" />
+                      Locked
+                    </span>
+                  )}
                 </div>
                 <h2 className="mt-2 text-base font-semibold leading-snug text-ink">{issue.title}</h2>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-subtle">
@@ -162,6 +175,16 @@ export function IssueInfoModal({
                   <Plus className="h-3.5 w-3.5" />
                   Shelf
                 </button>
+                {isAdmin && onEditMetadata && (
+                  <button
+                    type="button"
+                    onClick={() => onEditMetadata(issue)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-obsidian px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:border-accent/60 hover:bg-card-hover hover:text-ink"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </button>
+                )}
               </div>
             </div>
           </div>

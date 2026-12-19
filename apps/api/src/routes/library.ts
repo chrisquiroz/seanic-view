@@ -4,6 +4,7 @@ import {
   LibraryViewModeSchema,
   MediaFilterSchema,
   type FranchiseGroup,
+  type FranchiseSummaryOption,
   type LibraryGridItem,
   type MediaType,
   type SeriesResumeState,
@@ -11,6 +12,7 @@ import {
 import { requireAuth } from '../auth/middleware.js';
 import { db } from '../db/index.js';
 import {
+  buildFranchiseCoverUrl,
   compareIssues,
   parsePagesJson,
   toIssueDto,
@@ -19,8 +21,18 @@ import {
   toUserIssueMetaDto,
   toUserSeriesMetaDto,
 } from '../db/mappers.js';
-import { issues, readingProgress, series, userIssueMeta, userSeriesMeta } from '../db/schema.js';
+import {
+  franchiseMeta,
+  issues,
+  readingProgress,
+  series,
+  userIssueMeta,
+  userSeriesMeta,
+  type FranchiseMetaRow,
+  type SeriesRow,
+} from '../db/schema.js';
 import { buildSortTitle } from '../scanner/pathRules.js';
+import { normalizeFranchiseKey } from '../services/customCoverService.js';
 import { getParam, HttpError } from '../utils/http.js';
 import { compareNatural } from '../utils/paths.js';
 import { LIGHT_ISSUE_SELECT } from './home.js';
@@ -57,6 +69,84 @@ export async function findSiblingIssueNavigation(seriesId: string, issueId: stri
 function escapeSqlLike(input: string): string {
   return input.replace(/[\\%_]/g, '\\$&');
 }
+
+export function buildFranchiseSummaryOptions(
+  seriesRows: SeriesRow[],
+  metaRows: FranchiseMetaRow[]
+): FranchiseSummaryOption[] {
+  const metaByKey = new Map(metaRows.map((m) => [normalizeFranchiseKey(m.franchiseKey), m]));
+
+  const buckets = new Map<
+    string,
+    {
+      name: string;
+      rows: SeriesRow[];
+      mediaTypes: Set<MediaType>;
+      issueCount: number;
+    }
+  >();
+
+  for (const row of seriesRows) {
+    const trimmed = row.franchiseGroup?.trim();
+    if (!trimmed) continue;
+    const key = normalizeFranchiseKey(trimmed);
+    const bucket = buckets.get(key) ?? {
+      name: metaByKey.get(key)?.displayName?.trim() || trimmed,
+      rows: [],
+      mediaTypes: new Set<MediaType>(),
+      issueCount: 0,
+    };
+    bucket.rows.push(row);
+    bucket.mediaTypes.add(row.mediaType);
+    bucket.issueCount += row.issueCount;
+    buckets.set(key, bucket);
+  }
+
+  const results: FranchiseSummaryOption[] = [];
+  for (const [key, bucket] of buckets.entries()) {
+    const meta = metaByKey.get(key);
+    const primary =
+      bucket.rows.find((r) => r.title.trim().toLowerCase() === key && r.coverIssueId) ??
+      bucket.rows.find((r) => r.coverIssueId) ??
+      bucket.rows[0];
+    const { customCoverUrl, customCoverUpdatedAt } = buildFranchiseCoverUrl(
+      bucket.name,
+      meta?.customCoverPath ?? null,
+      meta?.updatedAt ?? 0
+    );
+
+    results.push({
+      name: bucket.name,
+      franchiseKey: key,
+      seriesCount: bucket.rows.length,
+      issueCount: bucket.issueCount,
+      coverIssueId: primary?.coverIssueId ?? null,
+      mediaTypes: [...bucket.mediaTypes],
+      description: meta?.description ?? null,
+      customCoverUrl,
+      customCoverUpdatedAt,
+    });
+  }
+
+  results.sort((a, b) => compareNatural(a.name, b.name));
+  return results;
+}
+
+libraryRouter.get('/franchises', async (req, res) => {
+  const mediaParam = typeof req.query.mediaType === 'string' ? req.query.mediaType.toUpperCase() : 'ALL';
+  const mediaParsed = MediaFilterSchema.safeParse(mediaParam);
+  const mediaFilter = mediaParsed.success ? mediaParsed.data : 'ALL';
+
+  const [seriesRows, metaRows] = await Promise.all([
+    mediaFilter === 'ALL'
+      ? db.select().from(series)
+      : db.select().from(series).where(eq(series.mediaType, mediaFilter)),
+    db.select().from(franchiseMeta),
+  ]);
+
+  const franchises = buildFranchiseSummaryOptions(seriesRows, metaRows);
+  res.json({ franchises });
+});
 
 libraryRouter.get('/series', async (req, res) => {
   const mediaParam = typeof req.query.mediaType === 'string' ? req.query.mediaType.toUpperCase() : 'ALL';
@@ -112,9 +202,9 @@ libraryRouter.get('/series', async (req, res) => {
   }
 
   if (franchiseFilter) {
-    const fLower = franchiseFilter.toLowerCase();
+    const fKey = normalizeFranchiseKey(franchiseFilter);
     filtered = filtered.filter(
-      (row) => row.franchiseGroup && row.franchiseGroup.toLowerCase() === fLower
+      (row) => row.franchiseGroup && normalizeFranchiseKey(row.franchiseGroup) === fKey
     );
   }
 
@@ -204,9 +294,13 @@ libraryRouter.get('/series', async (req, res) => {
   }
 
   // Franchise view: group series sharing a franchiseGroup; keep standalone series as regular cards
+  const metaRows = await db.select().from(franchiseMeta);
+  const metaByKey = new Map(metaRows.map((m) => [normalizeFranchiseKey(m.franchiseKey), m]));
+
   const groups = new Map<
     string,
     {
+      key: string;
       name: string;
       rows: typeof filtered;
       mediaTypes: Set<MediaType>;
@@ -218,13 +312,16 @@ libraryRouter.get('/series', async (req, res) => {
   const standalones: LibraryGridItem[] = [];
 
   for (const row of filtered) {
-    if (!row.franchiseGroup) {
+    const trimmedGroup = row.franchiseGroup?.trim();
+    if (!trimmedGroup) {
       standalones.push({ kind: 'series', ...enrichSeries(row) });
       continue;
     }
-    const key = row.franchiseGroup.toLowerCase();
+    const key = normalizeFranchiseKey(trimmedGroup);
+    const meta = metaByKey.get(key);
     const bucket = groups.get(key) ?? {
-      name: row.franchiseGroup,
+      key,
+      name: meta?.displayName?.trim() || trimmedGroup,
       rows: [],
       mediaTypes: new Set<MediaType>(),
       issueCount: 0,
@@ -242,10 +339,16 @@ libraryRouter.get('/series', async (req, res) => {
 
   const franchiseItems: FranchiseGroup[] = [];
   for (const bucket of groups.values()) {
+    const meta = metaByKey.get(bucket.key);
     const primary =
-      bucket.rows.find((r) => r.title.toLowerCase() === bucket.name.toLowerCase() && r.coverIssueId) ??
+      bucket.rows.find((r) => r.title.trim().toLowerCase() === bucket.key && r.coverIssueId) ??
       bucket.rows.find((r) => r.coverIssueId) ??
       bucket.rows[0];
+    const { customCoverUrl, customCoverUpdatedAt } = buildFranchiseCoverUrl(
+      bucket.name,
+      meta?.customCoverPath ?? null,
+      meta?.updatedAt ?? 0
+    );
 
     franchiseItems.push({
       kind: 'franchise',
@@ -254,6 +357,9 @@ libraryRouter.get('/series', async (req, res) => {
       seriesCount: bucket.rows.length,
       issueCount: bucket.issueCount,
       coverIssueId: primary?.coverIssueId ?? null,
+      description: meta?.description ?? null,
+      customCoverUrl,
+      customCoverUpdatedAt,
       mediaTypes: [...bucket.mediaTypes],
       readIssueCount: bucket.readIssueCount,
       inProgressIssueCount: bucket.inProgressIssueCount,

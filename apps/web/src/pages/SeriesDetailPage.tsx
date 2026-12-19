@@ -5,10 +5,14 @@ import {
   Check,
   CheckCircle2,
   Circle,
+  Download,
   Heart,
+  ImagePlus,
   Info,
   Layers,
   Loader2,
+  Lock,
+  Pencil,
   Plus,
   Sparkles,
 } from 'lucide-react';
@@ -17,6 +21,10 @@ import { Link, useParams } from 'react-router-dom';
 import type { Issue, MetadataMatchStatus, SeriesDetailResponse } from '@seanic-view/shared';
 import { AddToShelfModal } from '../components/AddToShelfModal';
 import { CoverImage } from '../components/CoverImage';
+import { CoverUploadModal } from '../components/CoverUploadModal';
+import { DownloadIssueButton } from '../components/DownloadIssueButton';
+import { EditIssueMetadataModal } from '../components/EditIssueMetadataModal';
+import { EditSeriesMetadataModal } from '../components/EditSeriesMetadataModal';
 import { IssueInfoModal } from '../components/IssueInfoModal';
 import { StarRating } from '../components/StarRating';
 import { useAuth } from '../context/AuthContext';
@@ -27,6 +35,7 @@ import {
   formatMediaTypeLabel,
   getLocalActivityDate,
 } from '../lib/api';
+import { useOffline } from '../offline';
 
 function MetaPillRow({ label, items }: { label: string; items: string[] }) {
   if (items.length === 0) return null;
@@ -60,9 +69,15 @@ export function SeriesDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyIssueId, setBusyIssueId] = useState<string | null>(null);
+  const [dlNotice, setDlNotice] = useState<string | null>(null);
+  const { isOnline, downloadedMap, downloadIssues } = useOffline();
 
   const [shelfTarget, setShelfTarget] = useState<{ title: string; seriesId?: string; issueId?: string } | null>(null);
   const [infoIssueId, setInfoIssueId] = useState<string | null>(null);
+  const [coverModalOpen, setCoverModalOpen] = useState(false);
+  const [editSeriesOpen, setEditSeriesOpen] = useState(false);
+  const [editingIssue, setEditingIssue] = useState<Issue | null>(null);
+  const [franchiseSuggestions, setFranchiseSuggestions] = useState<string[]>([]);
 
   const [matchStatus, setMatchStatus] = useState<MetadataMatchStatus | null>(null);
   const [matching, setMatching] = useState(false);
@@ -85,6 +100,9 @@ export function SeriesDetailPage() {
     if (!id) return;
     setInfoIssueId(null);
     setShelfTarget(null);
+    setCoverModalOpen(false);
+    setEditSeriesOpen(false);
+    setEditingIssue(null);
     setMatchStatus(null);
     setMatching(false);
     void loadSeries(id, true);
@@ -264,7 +282,11 @@ export function SeriesDetailPage() {
       <section className="flex flex-col gap-6 rounded-2xl border border-line bg-card p-5 sm:flex-row sm:p-6">
         <div className="w-40 shrink-0 self-center overflow-hidden rounded-xl border border-line shadow-lg sm:w-44 sm:self-start">
           <div className="aspect-[2/3] w-full">
-            <CoverImage issueId={series.coverIssueId} alt={series.title} />
+            <CoverImage
+              issueId={series.coverIssueId}
+              src={series.customCoverUrl ?? null}
+              alt={series.title}
+            />
           </div>
         </div>
 
@@ -286,6 +308,15 @@ export function SeriesDetailPage() {
               {series.externalSource && (
                 <span className="rounded-full bg-obsidian px-2 py-0.5 text-[10px] font-medium text-ink-subtle ring-1 ring-line">
                   {series.externalSource === 'metron' ? 'Metron' : 'Comic Vine'}
+                </span>
+              )}
+              {series.metadataLocked && (
+                <span
+                  title="Metadata locked against automatic scanner & scraper overwrites"
+                  className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent-text"
+                >
+                  <Lock className="h-2.5 w-2.5" />
+                  Locked
                 </span>
               )}
               {isSeriesComplete && (
@@ -388,6 +419,34 @@ export function SeriesDetailPage() {
               Shelf
             </button>
 
+            {isOnline && (() => {
+              const next5Unread = issues
+                .filter((iss) => !iss.progress?.isCompleted && !downloadedMap.has(iss.id))
+                .slice(0, 5)
+                .map((iss) => iss.id);
+              if (next5Unread.length === 0) return null;
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadIssues(next5Unread);
+                    const msg = `Queued ${next5Unread.length} unread ${
+                      next5Unread.length === 1 ? 'issue' : 'issues'
+                    } for offline download.`;
+                    setDlNotice(msg);
+                    setTimeout(() => setDlNotice((prev) => (prev === msg ? null : prev)), 3500);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download Next {next5Unread.length} Unread
+                </button>
+              );
+            })()}
+            {dlNotice && (
+              <span className="text-xs font-medium text-emerald-300">{dlNotice}</span>
+            )}
+
             {showMatchButton && (
               <button
                 type="button"
@@ -402,6 +461,33 @@ export function SeriesDetailPage() {
                 )}
                 {matching ? 'Matching…' : 'Match Metadata'}
               </button>
+            )}
+
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setCoverModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:border-accent/50 hover:bg-card-hover hover:text-ink"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  Change Cover
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditSeriesOpen(true);
+                    void api.library
+                      .listFranchises()
+                      .then((res) => setFranchiseSuggestions(res.franchises.map((f) => f.name)))
+                      .catch(() => undefined);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:border-accent/50 hover:bg-card-hover hover:text-ink"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit Metadata
+                </button>
+              </>
             )}
           </div>
 
@@ -536,6 +622,7 @@ export function SeriesDetailPage() {
                       )}
 
                       <div className="flex items-center gap-0.5">
+                        <DownloadIssueButton issueId={issue.id} />
                         <button
                           type="button"
                           onClick={() => setInfoIssueId(issue.id)}
@@ -608,13 +695,82 @@ export function SeriesDetailPage() {
       <IssueInfoModal
         issue={activeInfoIssue}
         seriesTitle={series.title}
+        isAdmin={isAdmin}
         onClose={() => setInfoIssueId(null)}
         onUpdateMeta={(issueId, patch) => void handleUpdateIssueMeta(issueId, patch)}
         onAddToShelf={(iss) => {
           setInfoIssueId(null);
           setShelfTarget({ title: `${series.title} — ${iss.title}`, issueId: iss.id });
         }}
+        onEditMetadata={(iss) => {
+          setInfoIssueId(null);
+          setEditingIssue(iss);
+        }}
       />
+
+      {isAdmin && (
+        <>
+          <CoverUploadModal
+            open={coverModalOpen}
+            title={series.title}
+            subtitle="Series Cover"
+            currentCustomCoverUrl={series.customCoverUrl ?? null}
+            fallbackIssueId={series.coverIssueId}
+            onUpload={async (dataUrl) => {
+              const res = await api.admin.catalog.uploadSeriesCover(series.id, dataUrl);
+              setData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      series: {
+                        ...prev.series,
+                        customCoverUrl: res.customCoverUrl,
+                        customCoverUpdatedAt: res.customCoverUpdatedAt,
+                      },
+                    }
+                  : prev
+              );
+            }}
+            onReset={async () => {
+              await api.admin.catalog.deleteSeriesCover(series.id);
+              setData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      series: {
+                        ...prev.series,
+                        customCoverUrl: null,
+                        customCoverUpdatedAt: null,
+                      },
+                    }
+                  : prev
+              );
+            }}
+            onClose={() => setCoverModalOpen(false)}
+          />
+
+          <EditSeriesMetadataModal
+            open={editSeriesOpen}
+            series={series}
+            franchiseSuggestions={franchiseSuggestions}
+            onSaved={() => {
+              void loadSeries(series.id, false);
+            }}
+            onClose={() => setEditSeriesOpen(false)}
+          />
+
+          {editingIssue && (
+            <EditIssueMetadataModal
+              open={Boolean(editingIssue)}
+              issue={editingIssue}
+              onSaved={() => {
+                void loadSeries(series.id, false);
+              }}
+              onClose={() => setEditingIssue(null)}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }

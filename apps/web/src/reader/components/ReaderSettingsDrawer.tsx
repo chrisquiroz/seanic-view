@@ -1,4 +1,4 @@
-import { RotateCcw, X } from 'lucide-react';
+import { Check, RotateCcw, X } from 'lucide-react';
 import type {
   FitMode,
   MediaType,
@@ -14,6 +14,7 @@ interface ReaderSettingsDrawerProps {
   mediaType: MediaType;
   spreadState: EffectiveSpreadState;
   hiddenPageCount?: number;
+  saveStatus?: 'idle' | 'saving' | 'saved' | 'offline';
   onUpdate: (patch: Partial<ReaderPreferences>) => void;
   onClose: () => void;
 }
@@ -73,6 +74,7 @@ export function ReaderSettingsDrawer({
   mediaType,
   spreadState,
   hiddenPageCount = 0,
+  saveStatus = 'idle',
   onUpdate,
   onClose,
 }: ReaderSettingsDrawerProps) {
@@ -94,7 +96,23 @@ export function ReaderSettingsDrawer({
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3.5">
           <div>
-            <h2 className="text-sm font-semibold text-ink">Reader Settings</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-ink">Reader Settings</h2>
+              {saveStatus === 'saved' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                  <Check className="h-3 w-3" />
+                  Saved
+                </span>
+              )}
+              {saveStatus === 'saving' && (
+                <span className="text-[10px] font-medium text-ink-subtle">Saving…</span>
+              )}
+              {saveStatus === 'offline' && (
+                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                  Saved locally
+                </span>
+              )}
+            </div>
             <p className="text-[11px] text-ink-subtle">Synced across your devices</p>
           </div>
           <button

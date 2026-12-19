@@ -8,6 +8,7 @@ import { requireAdmin, requireAuth } from '../auth/middleware.js';
 import { coversCacheDir } from '../config.js';
 import { db } from '../db/index.js';
 import { issues, libraryRoots, readingListItems, series } from '../db/schema.js';
+import { deleteCustomCoverFile } from '../services/customCoverService.js';
 import { pageCacheService } from '../services/pageCacheService.js';
 import { formatZodError, getParam, HttpError } from '../utils/http.js';
 import { normalizeFsPath, pathKey } from '../utils/paths.js';
@@ -101,10 +102,16 @@ adminLibrariesRouter.delete('/:id', async (req, res) => {
     throw new HttpError(404, 'Library root not found');
   }
 
-  const rootIssues = await db
-    .select({ id: issues.id, coverPath: issues.coverPath })
-    .from(issues)
-    .where(eq(issues.libraryRootId, id));
+  const [rootIssues, rootSeries] = await Promise.all([
+    db
+      .select({ id: issues.id, coverPath: issues.coverPath })
+      .from(issues)
+      .where(eq(issues.libraryRootId, id)),
+    db
+      .select({ customCoverPath: series.customCoverPath })
+      .from(series)
+      .where(eq(series.libraryRootId, id)),
+  ]);
 
   await db.delete(libraryRoots).where(eq(libraryRoots.id, id));
   await db
@@ -118,6 +125,10 @@ adminLibrariesRouter.delete('/:id', async (req, res) => {
     ...rootIssues.map(async (row) => {
       if (!row.coverPath) return;
       await fs.unlink(path.join(coversCacheDir, row.coverPath)).catch(() => undefined);
+    }),
+    ...rootSeries.map(async (row) => {
+      if (!row.customCoverPath) return;
+      await deleteCustomCoverFile(row.customCoverPath);
     }),
     pageCacheService.evictIssues(issueIds),
   ]);

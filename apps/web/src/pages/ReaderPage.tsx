@@ -6,10 +6,21 @@ import {
   type Bookmark,
   type IssueManifestResponse,
   type ManifestPage,
+  type PanelBox,
   type ReaderPreferences,
   type ReadingMode,
 } from '@seanic-view/shared';
+import { useAuth } from '../context/AuthContext';
 import { api, ApiError, getLocalActivityDate } from '../lib/api';
+import {
+  getDownloadedIssue,
+  getDownloadedPage,
+  readCachedReaderPreferences,
+  readCachedReaderPreferencesEntry,
+  saveDownloadedPagePanels,
+  useOffline,
+  writeCachedReaderPreferences,
+} from '../offline';
 import { EndOfIssueCard } from '../reader/components/EndOfIssueCard';
 import { FitZoomViewport } from '../reader/components/FitZoomViewport';
 import { ReaderHud } from '../reader/components/ReaderHud';
@@ -28,7 +39,7 @@ import {
 
 const HUD_AUTO_HIDE_MS = 3500;
 const PROGRESS_DEBOUNCE_MS = 600;
-const PREFS_DEBOUNCE_MS = 400;
+const PREFS_DEBOUNCE_MS = 150;
 
 function pickFetchWidth(viewportWidth: number): number {
   if (viewportWidth < 640) return 1200;
@@ -49,6 +60,23 @@ export function ReaderPage() {
   const [searchParams] = useSearchParams();
   const listId = searchParams.get('listId');
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const {
+    isOnline,
+    autoRemoveOnComplete,
+    recordLocalProgress,
+    queueOfflineProgress,
+    removeDownload,
+  } = useOffline();
+
+  const userIdRef = useRef<string | null>(user?.id ?? null);
+  userIdRef.current = user?.id ?? null;
+  const isOnlineRef = useRef<boolean>(isOnline);
+  isOnlineRef.current = isOnline;
+  const autoRemoveRef = useRef<boolean>(autoRemoveOnComplete);
+  autoRemoveRef.current = autoRemoveOnComplete;
+  const removeDownloadRef = useRef(removeDownload);
+  removeDownloadRef.current = removeDownload;
 
   const buildIssueUrl = useCallback(
     (targetIssueId: string) =>
@@ -59,13 +87,28 @@ export function ReaderPage() {
   );
 
   const [manifest, setManifest] = useState<IssueManifestResponse | null>(null);
+  const [isOfflineBacked, setIsOfflineBacked] = useState(false);
+  const isOfflineBackedRef = useRef(false);
+  isOfflineBackedRef.current = isOfflineBacked;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [prefs, setPrefs] = useState<ReaderPreferences>(DEFAULT_READER_PREFERENCES);
+  const [prefs, setPrefs] = useState<ReaderPreferences>(
+    () => readCachedReaderPreferences(user?.id) ?? DEFAULT_READER_PREFERENCES
+  );
+  const prefsRef = useRef<ReaderPreferences>(prefs);
+  prefsRef.current = prefs;
   const [prefsLoaded, setPrefsLoaded] = useState(false);
-  const skipCreditPagesRef = useRef<boolean>(DEFAULT_READER_PREFERENCES.skipCreditPages);
+  const [prefsSaveStatus, setPrefsSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'offline'>('idle');
+  const skipCreditPagesRef = useRef<boolean>(prefs.skipCreditPages);
   skipCreditPagesRef.current = prefs.skipCreditPages;
+
+  // Separate ObjectURL pools so closing the filmstrip immediately frees thumbnail memory on iOS Safari
+  const activeBlobUrlsRef = useRef<Map<number, string>>(new Map());
+  const [activeBlobUrls, setActiveBlobUrls] = useState<Record<number, string>>({});
+  const filmstripBlobUrlsRef = useRef<Map<number, string>>(new Map());
+  const [filmstripBlobUrls, setFilmstripBlobUrls] = useState<Record<number, string>>({});
+  const shouldAutoRemoveIssueRef = useRef<string | null>(null);
 
   const [currentPage, setCurrentPage] = useState(0);
   const [panelEnterFrom, setPanelEnterFrom] = useState<'start' | 'end'>('start');
@@ -89,7 +132,10 @@ export function ReaderPage() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hudTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prefsSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingPrefsPatchRef = useRef<Partial<ReaderPreferences>>({});
+  const prefsBadgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const localPrefsRevisionRef = useRef<number>(0);
+  const lastFlushedRevisionRef = useRef<number>(0);
+  const isMountedRef = useRef<boolean>(true);
 
   // Progress & session-unique activity refs (Safeguards 2 & 3)
   const visitedPagesRef = useRef<Set<number>>(new Set());
@@ -133,65 +179,195 @@ export function ReaderPage() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // Reliable progress flush helper (supports keepalive for pagehide/unmount/visibilitychange)
-  const flushProgress = useCallback((useKeepalive = false) => {
-    if (progressTimerRef.current) {
-      clearTimeout(progressTimerRef.current);
-      progressTimerRef.current = null;
-    }
+  // Reliable progress flush helper (queues into IndexedDB when offline or network fails)
+  const flushProgress = useCallback(
+    async (useKeepalive = false): Promise<void> => {
+      if (progressTimerRef.current) {
+        clearTimeout(progressTimerRef.current);
+        progressTimerRef.current = null;
+      }
 
-    const latest = latestProgressRef.current;
-    if (!latest || !latest.issueId || latest.totalPages <= 0) return;
+      const latest = latestProgressRef.current;
+      if (!latest || !latest.issueId || latest.totalPages <= 0) return;
 
-    const delta = pendingDeltaRef.current;
-    const isDirty =
-      lastSavedRef.current.issueId !== latest.issueId ||
-      lastSavedRef.current.currentPage !== latest.currentPage ||
-      (latest.isCompleted && !lastSavedRef.current.isCompleted) ||
-      delta > 0;
+      const delta = pendingDeltaRef.current;
+      const isDirty =
+        lastSavedRef.current.issueId !== latest.issueId ||
+        lastSavedRef.current.currentPage !== latest.currentPage ||
+        (latest.isCompleted && !lastSavedRef.current.isCompleted) ||
+        delta > 0;
 
-    if (!isDirty) return;
+      if (!isDirty) return;
 
-    pendingDeltaRef.current = 0;
-    const prevSaved = { ...lastSavedRef.current };
-    lastSavedRef.current = {
-      issueId: latest.issueId,
-      currentPage: latest.currentPage,
-      isCompleted: lastSavedRef.current.issueId === latest.issueId
-        ? lastSavedRef.current.isCompleted || latest.isCompleted
-        : latest.isCompleted,
-      dirty: false,
-    };
+      pendingDeltaRef.current = 0;
+      const prevSaved = { ...lastSavedRef.current };
+      const effectiveCompleted =
+        lastSavedRef.current.issueId === latest.issueId
+          ? lastSavedRef.current.isCompleted || latest.isCompleted
+          : latest.isCompleted;
+      lastSavedRef.current = {
+        issueId: latest.issueId,
+        currentPage: latest.currentPage,
+        isCompleted: effectiveCompleted,
+        dirty: false,
+      };
 
-    const payload = {
-      currentPage: latest.currentPage,
-      totalPages: latest.totalPages,
-      isCompleted: latest.isCompleted ? true : undefined,
-      activityDate: getLocalActivityDate(),
-      pagesViewedDelta: delta,
-    };
+      const activityDate = getLocalActivityDate();
+      const payload = {
+        currentPage: latest.currentPage,
+        totalPages: latest.totalPages,
+        isCompleted: latest.isCompleted ? true : undefined,
+        activityDate,
+        pagesViewedDelta: delta,
+      };
 
-    void api.reader
-      .saveProgress(latest.issueId, payload, { keepalive: useKeepalive })
-      .catch(() => {
-        // Restore pending delta if the request failed while still active
-        if (latestProgressRef.current?.issueId === latest.issueId) {
+      if (isOfflineBackedRef.current) {
+        await recordLocalProgress(latest.issueId, {
+          currentPage: latest.currentPage,
+          totalPages: latest.totalPages,
+          isCompleted: Boolean(effectiveCompleted),
+        }).catch(() => undefined);
+      }
+
+      if (!isOnlineRef.current) {
+        await queueOfflineProgress({
+          issueId: latest.issueId,
+          currentPage: latest.currentPage,
+          totalPages: latest.totalPages,
+          isCompleted: Boolean(effectiveCompleted),
+          activityDate,
+          pagesViewedDelta: delta,
+          updatedAt: Date.now(),
+        });
+        return;
+      }
+
+      try {
+        await api.reader.saveProgress(latest.issueId, payload, { keepalive: useKeepalive });
+      } catch (err) {
+        const isClientReject = err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 401;
+        if (!isClientReject) {
+          await queueOfflineProgress({
+            issueId: latest.issueId,
+            currentPage: latest.currentPage,
+            totalPages: latest.totalPages,
+            isCompleted: Boolean(effectiveCompleted),
+            activityDate,
+            pagesViewedDelta: delta,
+            updatedAt: Date.now(),
+          });
+        } else if (latestProgressRef.current?.issueId === latest.issueId) {
           pendingDeltaRef.current += delta;
           lastSavedRef.current = { ...prevSaved, dirty: true };
         }
-      });
+      }
+    },
+    [recordLocalProgress, queueOfflineProgress]
+  );
+
+  // Flush progress BEFORE deleting a completed downloaded issue when auto-remove is enabled (Safeguard 1)
+  const finalizePreviousIssue = useCallback(
+    async (leavingIssueId?: string) => {
+      const toRemove = shouldAutoRemoveIssueRef.current;
+      if (toRemove && (!leavingIssueId || toRemove === leavingIssueId)) {
+        shouldAutoRemoveIssueRef.current = null;
+        try {
+          await flushProgress(true);
+        } finally {
+          await removeDownloadRef.current(toRemove).catch(() => undefined);
+        }
+        return;
+      }
+      await flushProgress(true);
+    },
+    [flushProgress]
+  );
+
+  // Full-snapshot preference flush with revision dedup (Safeguard 1):
+  // guarantees the latest edit reaches SQLite without firing duplicate keepalive PUTs on rapid exit.
+  const flushPreferences = useCallback(async (useKeepalive = false): Promise<void> => {
+    if (prefsSaveTimerRef.current) {
+      clearTimeout(prefsSaveTimerRef.current);
+      prefsSaveTimerRef.current = null;
+    }
+
+    const targetRev = localPrefsRevisionRef.current;
+    if (targetRev <= lastFlushedRevisionRef.current) return;
+
+    const snapshot = prefsRef.current;
+    const uid = userIdRef.current;
+    if (uid) {
+      writeCachedReaderPreferences(uid, snapshot, true);
+    }
+
+    if (!isOnlineRef.current) {
+      if (isMountedRef.current) setPrefsSaveStatus('offline');
+      return;
+    }
+
+    const prevFlushedRev = lastFlushedRevisionRef.current;
+    lastFlushedRevisionRef.current = targetRev;
+
+    try {
+      await api.reader.savePreferences(snapshot, { keepalive: useKeepalive });
+      if (uid && localPrefsRevisionRef.current === targetRev) {
+        writeCachedReaderPreferences(uid, snapshot, false);
+      }
+      if (isMountedRef.current && localPrefsRevisionRef.current === targetRev) {
+        setPrefsSaveStatus('saved');
+        if (prefsBadgeTimerRef.current) clearTimeout(prefsBadgeTimerRef.current);
+        prefsBadgeTimerRef.current = setTimeout(() => {
+          if (isMountedRef.current) setPrefsSaveStatus('idle');
+        }, 2200);
+      }
+    } catch {
+      // Roll back flushed marker only if no newer revision has already superseded it
+      if (lastFlushedRevisionRef.current === targetRev) {
+        lastFlushedRevisionRef.current = prevFlushedRev;
+      }
+      if (isMountedRef.current) {
+        setPrefsSaveStatus(isOnlineRef.current ? 'idle' : 'offline');
+      }
+    }
   }, []);
 
-  // Load user preferences once
+  // Hydrate user preferences synchronously from per-user cache, then reconcile cleanly with server
   useEffect(() => {
+    const uid = user?.id ?? null;
+    const cachedEntry = readCachedReaderPreferencesEntry(uid);
+    if (cachedEntry && localPrefsRevisionRef.current === 0) {
+      prefsRef.current = cachedEntry.preferences;
+      setPrefs(cachedEntry.preferences);
+      if (cachedEntry.dirty) {
+        localPrefsRevisionRef.current += 1;
+      }
+    }
+
+    if (!isOnlineRef.current) {
+      if (cachedEntry?.dirty) setPrefsSaveStatus('offline');
+      setPrefsLoaded(true);
+      return;
+    }
+
+    // If local edits (or unsynced offline changes) exist, push them instead of clobbering them
+    if (localPrefsRevisionRef.current > lastFlushedRevisionRef.current) {
+      setPrefsLoaded(true);
+      void flushPreferences(false);
+      return;
+    }
+
     let active = true;
     api.reader
       .getPreferences()
       .then((res) => {
-        if (active) {
+        if (!active) return;
+        // Never clobber edits the user already made while GET /api/me/preferences was in flight
+        if (localPrefsRevisionRef.current === 0) {
+          prefsRef.current = res.preferences;
           setPrefs(res.preferences);
-          setPrefsLoaded(true);
+          if (uid) writeCachedReaderPreferences(uid, res.preferences, false);
         }
+        setPrefsLoaded(true);
       })
       .catch(() => {
         if (active) setPrefsLoaded(true);
@@ -199,101 +375,218 @@ export function ReaderPage() {
     return () => {
       active = false;
     };
+  }, [user?.id, flushPreferences]);
+
+  // Automatically push dirty offline preference edits once connectivity returns
+  useEffect(() => {
+    if (isOnline && localPrefsRevisionRef.current > lastFlushedRevisionRef.current) {
+      void flushPreferences(false);
+    }
+  }, [isOnline, flushPreferences]);
+
+  // Revoke helpers for ObjectURL pools
+  const revokeAllActiveBlobs = useCallback(() => {
+    for (const url of activeBlobUrlsRef.current.values()) {
+      URL.revokeObjectURL(url);
+    }
+    activeBlobUrlsRef.current.clear();
+    setActiveBlobUrls({});
   }, []);
 
-  // Load manifest whenever issueId changes
+  const revokeAllFilmstripBlobs = useCallback(() => {
+    for (const url of filmstripBlobUrlsRef.current.values()) {
+      URL.revokeObjectURL(url);
+    }
+    filmstripBlobUrlsRef.current.clear();
+    setFilmstripBlobUrls({});
+  }, []);
+
+  // Load manifest whenever issueId changes (preferring local IndexedDB download when present)
   useEffect(() => {
     if (!issueId) return;
-
-    // Flush any pending progress for the previous issue before switching
-    flushProgress(true);
 
     let active = true;
     setLoading(true);
     setError(null);
+    setIsOfflineBacked(false);
     setShowEndCard(false);
     setFilmstripOpen(false);
     setPanelStepHint(null);
     setPanelEnterFrom('start');
     setScrollJump(null);
+    setBookmarks([]);
     visitedPagesRef.current = new Set();
     pendingDeltaRef.current = 0;
     latestProgressRef.current = null;
     lastSavedRef.current = { issueId, currentPage: -1, isCompleted: false, dirty: false };
+    shouldAutoRemoveIssueRef.current = null;
+    revokeAllActiveBlobs();
+    revokeAllFilmstripBlobs();
 
-    api.reader
-      .getManifest(issueId, listId)
-      .then((res) => {
+    const applyManifest = (res: IssueManifestResponse, offlineBacked: boolean) => {
+      if (!active) return;
+      setIsOfflineBacked(offlineBacked);
+      setManifest(res);
+      setBookmarks(res.bookmarks);
+      const rawStart =
+        res.progress && !res.progress.isCompleted && res.pages.length > 0
+          ? Math.max(0, Math.min(res.pages.length - 1, res.progress.currentPage))
+          : 0;
+      const skippedCount = res.pages.filter((p) => p.isSkipped).length;
+      const initialVisible =
+        skipCreditPagesRef.current && skippedCount > 0 && skippedCount < res.pages.length
+          ? res.pages.filter((p) => !p.isSkipped)
+          : res.pages;
+      setCurrentPage(snapToNearestVisiblePage(rawStart, initialVisible));
+      lastSavedRef.current = {
+        issueId,
+        currentPage: res.progress ? res.progress.currentPage : -1,
+        isCompleted: Boolean(res.progress?.isCompleted),
+        dirty: false,
+      };
+    };
+
+    const load = async () => {
+      try {
+        const downloaded = await getDownloadedIssue(issueId);
         if (!active) return;
-        setManifest(res);
-        setBookmarks(res.bookmarks);
-        const rawStart =
-          res.progress && !res.progress.isCompleted && res.pages.length > 0
-            ? Math.max(0, Math.min(res.pages.length - 1, res.progress.currentPage))
-            : 0;
-        const skippedCount = res.pages.filter((p) => p.isSkipped).length;
-        const initialVisible =
-          skipCreditPagesRef.current && skippedCount > 0 && skippedCount < res.pages.length
-            ? res.pages.filter((p) => !p.isSkipped)
-            : res.pages;
-        setCurrentPage(snapToNearestVisiblePage(rawStart, initialVisible));
-        lastSavedRef.current = {
-          issueId,
-          currentPage: res.progress ? res.progress.currentPage : -1,
-          isCompleted: Boolean(res.progress?.isCompleted),
-          dirty: false,
-        };
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof ApiError ? err.message : 'Failed to load issue');
-      })
-      .finally(() => {
+
+        if (downloaded && (!userIdRef.current || downloaded.userId === userIdRef.current)) {
+          const cachedManifest: IssueManifestResponse = {
+            issue: downloaded.issue,
+            series: downloaded.series,
+            prevIssueId: downloaded.manifest.prevIssueId,
+            nextIssueId: downloaded.manifest.nextIssueId,
+            readingList: downloaded.manifest.readingList,
+            pages: downloaded.manifest.pages,
+            progress: downloaded.localProgress,
+            bookmarks: [],
+          };
+          applyManifest(cachedManifest, true);
+          setLoading(false);
+
+          // Opportunistically refresh bookmarks (and crossover nav if listId set) while online,
+          // silently degrading when offline without showing any error banner (Safeguard 1).
+          if (isOnlineRef.current) {
+            if (listId) {
+              api.reader
+                .getManifest(issueId, listId)
+                .then((remote) => {
+                  if (!active) return;
+                  setManifest((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          prevIssueId: remote.prevIssueId,
+                          nextIssueId: remote.nextIssueId,
+                          readingList: remote.readingList,
+                        }
+                      : prev
+                  );
+                  setBookmarks(remote.bookmarks);
+                })
+                .catch(() => undefined);
+            } else {
+              api.reader
+                .listBookmarks(issueId)
+                .then((bmRes) => {
+                  if (active) setBookmarks(bmRes.bookmarks);
+                })
+                .catch(() => undefined);
+            }
+          }
+          return;
+        }
+
+        if (!isOnlineRef.current) {
+          throw new Error('This issue is not downloaded for offline reading.');
+        }
+
+        const remote = await api.reader.getManifest(issueId, listId);
+        applyManifest(remote, false);
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof ApiError
+              ? err.message
+              : err instanceof Error
+                ? err.message
+                : 'Failed to load issue'
+          );
+        }
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+
+    void load();
 
     return () => {
       active = false;
+      revokeAllActiveBlobs();
+      revokeAllFilmstripBlobs();
+      void finalizePreviousIssue(issueId);
     };
-  }, [issueId, listId, flushProgress]);
+  }, [issueId, listId, finalizePreviousIssue, revokeAllActiveBlobs, revokeAllFilmstripBlobs]);
 
-  // Flush pending progress on visibilitychange (hidden), pagehide, and unmount
+  // Flush pending progress & preferences on visibilitychange (hidden) and pagehide
   useEffect(() => {
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        flushProgress(true);
+        void flushProgress(true);
+        void flushPreferences(true);
       }
     };
     const onPageHide = () => {
-      flushProgress(true);
+      void flushProgress(true);
+      void flushPreferences(true);
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('pagehide', onPageHide);
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', onPageHide);
-      flushProgress(true);
     };
-  }, [flushProgress]);
+  }, [flushProgress, flushPreferences]);
 
-  // Cleanup timers on unmount
+  // Flush pending preference edits and clean up timers on unmount
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (hudTimerRef.current) clearTimeout(hudTimerRef.current);
-      if (prefsSaveTimerRef.current) clearTimeout(prefsSaveTimerRef.current);
+      if (prefsBadgeTimerRef.current) clearTimeout(prefsBadgeTimerRef.current);
+      void flushPreferences(true);
     };
-  }, []);
+  }, [flushPreferences]);
 
-  const updatePrefs = useCallback((patch: Partial<ReaderPreferences>) => {
-    setPrefs((prev) => ({ ...prev, ...patch }));
-    pendingPrefsPatchRef.current = { ...pendingPrefsPatchRef.current, ...patch };
-    if (prefsSaveTimerRef.current) clearTimeout(prefsSaveTimerRef.current);
-    prefsSaveTimerRef.current = setTimeout(() => {
-      const toSend = pendingPrefsPatchRef.current;
-      pendingPrefsPatchRef.current = {};
-      void api.reader.savePreferences(toSend).catch(() => undefined);
-    }, PREFS_DEBOUNCE_MS);
-  }, []);
+  const updatePrefs = useCallback(
+    (patch: Partial<ReaderPreferences>) => {
+      const next: ReaderPreferences = { ...prefsRef.current, ...patch };
+      prefsRef.current = next;
+      setPrefs(next);
+
+      // Write synchronously to per-user localStorage immediately — never wait for debounce
+      if (userIdRef.current) {
+        writeCachedReaderPreferences(userIdRef.current, next, true);
+      }
+
+      localPrefsRevisionRef.current += 1;
+
+      if (!isOnlineRef.current) {
+        setPrefsSaveStatus('offline');
+        return;
+      }
+
+      setPrefsSaveStatus('saving');
+      if (prefsSaveTimerRef.current) clearTimeout(prefsSaveTimerRef.current);
+      prefsSaveTimerRef.current = setTimeout(() => {
+        void flushPreferences(false);
+      }, PREFS_DEBOUNCE_MS);
+    },
+    [flushPreferences]
+  );
 
   const allPages = manifest?.pages ?? [];
   const totalRawPages = allPages.length;
@@ -390,12 +683,16 @@ export function ReaderPage() {
         pendingDeltaRef.current += newlySeen;
       }
 
+      const completed = highestIdx >= lastVisiblePageIndex;
       latestProgressRef.current = {
         issueId,
         currentPage: highestIdx,
         totalPages: totalRawPages,
-        isCompleted: highestIdx >= lastVisiblePageIndex,
+        isCompleted: completed,
       };
+      if (completed && isOfflineBackedRef.current && autoRemoveRef.current) {
+        shouldAutoRemoveIssueRef.current = issueId;
+      }
 
       if (progressTimerRef.current) clearTimeout(progressTimerRef.current);
       progressTimerRef.current = setTimeout(() => {
@@ -461,10 +758,152 @@ export function ReaderPage() {
     });
   }, []);
 
-  // Safeguard 4: preload next 3 and previous 1 visible pages (skipping hidden credit pages)
+  // Bounded active-window blob: URL loader for offline-backed issues (revokes far pages for Safari RAM hygiene)
+  useEffect(() => {
+    if (!issueId || !isOfflineBacked || totalVisiblePages === 0) return;
+
+    const firstRaw = activePageIndices[0] ?? currentPage;
+    const lastRaw = activePageIndices[activePageIndices.length - 1] ?? currentPage;
+    const firstPos = visiblePosByIndex.get(firstRaw) ?? 0;
+    const lastPos = visiblePosByIndex.get(lastRaw) ?? firstPos;
+
+    const backRadius = prefs.readingMode === 'scroll' ? 6 : 2;
+    const fwdRadius = prefs.readingMode === 'scroll' ? 6 : 4;
+    const desired = new Set<number>();
+    const retain = new Set<number>();
+
+    for (let pos = Math.max(0, firstPos - backRadius); pos <= Math.min(totalVisiblePages - 1, lastPos + fwdRadius); pos += 1) {
+      const idx = visiblePages[pos]?.index;
+      if (idx !== undefined) desired.add(idx);
+    }
+    for (let pos = Math.max(0, firstPos - backRadius - 2); pos <= Math.min(totalVisiblePages - 1, lastPos + fwdRadius + 2); pos += 1) {
+      const idx = visiblePages[pos]?.index;
+      if (idx !== undefined) retain.add(idx);
+    }
+
+    let revokedAny = false;
+    for (const [idx, url] of activeBlobUrlsRef.current.entries()) {
+      if (!retain.has(idx)) {
+        URL.revokeObjectURL(url);
+        activeBlobUrlsRef.current.delete(idx);
+        revokedAny = true;
+      }
+    }
+    if (revokedAny) {
+      setActiveBlobUrls(Object.fromEntries(activeBlobUrlsRef.current.entries()));
+    }
+
+    const missing = Array.from(desired).filter((idx) => !activeBlobUrlsRef.current.has(idx));
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    void (async () => {
+      let added = false;
+      for (const idx of missing) {
+        if (cancelled) return;
+        const rec = await getDownloadedPage(issueId, idx);
+        if (cancelled) return;
+        if (rec && !activeBlobUrlsRef.current.has(idx)) {
+          activeBlobUrlsRef.current.set(idx, URL.createObjectURL(rec.blob));
+          added = true;
+        }
+      }
+      if (!cancelled && added) {
+        setActiveBlobUrls(Object.fromEntries(activeBlobUrlsRef.current.entries()));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [issueId, isOfflineBacked, totalVisiblePages, visiblePages, visiblePosByIndex, activePageIndices, currentPage, prefs.readingMode]);
+
+  // Separate filmstrip thumbnail blob: URL pool — revoked immediately on drawer close (Safeguard 3)
+  useEffect(() => {
+    const isOpen = filmstripOpen && hudVisible && isOfflineBacked && Boolean(issueId);
+    if (!isOpen || !issueId) {
+      revokeAllFilmstripBlobs();
+      return;
+    }
+
+    const needed = new Set<number>();
+    for (const p of visiblePages) needed.add(p.index);
+    for (const bm of bookmarks) needed.add(bm.pageIndex);
+
+    const missing = Array.from(needed).filter(
+      (idx) => !activeBlobUrlsRef.current.has(idx) && !filmstripBlobUrlsRef.current.has(idx)
+    );
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    void (async () => {
+      let batchCount = 0;
+      for (const idx of missing) {
+        if (cancelled) return;
+        const rec = await getDownloadedPage(issueId, idx);
+        if (cancelled) return;
+        if (rec && !filmstripBlobUrlsRef.current.has(idx)) {
+          filmstripBlobUrlsRef.current.set(idx, URL.createObjectURL(rec.blob));
+          batchCount += 1;
+          if (batchCount % 12 === 0) {
+            setFilmstripBlobUrls(Object.fromEntries(filmstripBlobUrlsRef.current.entries()));
+          }
+        }
+      }
+      if (!cancelled && batchCount > 0) {
+        setFilmstripBlobUrls(Object.fromEntries(filmstripBlobUrlsRef.current.entries()));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [filmstripOpen, hudVisible, isOfflineBacked, issueId, visiblePages, bookmarks, revokeAllFilmstripBlobs]);
+
+  const resolvePageUrl = useCallback(
+    (pageIndex: number, width: number, quality: number, trim: boolean): string | null => {
+      if (!issueId) return null;
+      if (isOfflineBacked) {
+        return activeBlobUrls[pageIndex] ?? null;
+      }
+      return api.media.pageUrl(issueId, pageIndex, width, quality, trim);
+    },
+    [issueId, isOfflineBacked, activeBlobUrls]
+  );
+
+  const resolveThumbUrl = useCallback(
+    (pageIndex: number, width: number, quality: number, trim: boolean): string | null => {
+      if (!issueId) return null;
+      if (isOfflineBacked) {
+        return activeBlobUrls[pageIndex] ?? filmstripBlobUrls[pageIndex] ?? null;
+      }
+      return api.media.pageUrl(issueId, pageIndex, width, quality, trim);
+    },
+    [issueId, isOfflineBacked, activeBlobUrls, filmstripBlobUrls]
+  );
+
+  const resolvePanels = useCallback(
+    async (pageIndex: number): Promise<PanelBox[] | null> => {
+      if (!issueId) return null;
+      if (isOfflineBacked) {
+        const cached = await getDownloadedPage(issueId, pageIndex);
+        if (cached?.panels && cached.panels.length > 0) return cached.panels;
+        if (!isOnlineRef.current) return [{ x: 0, y: 0, w: 1, h: 1 }];
+      }
+      if (!isOnlineRef.current) return [{ x: 0, y: 0, w: 1, h: 1 }];
+      const res = await api.reader.getPanels(issueId, pageIndex, prefs.autoTrim);
+      if (isOfflineBacked) {
+        void saveDownloadedPagePanels(issueId, pageIndex, res.panels);
+      }
+      return res.panels;
+    },
+    [issueId, isOfflineBacked, prefs.autoTrim]
+  );
+
+  // Safeguard 4: preload next 3 and previous 1 visible pages (skipping hidden credit pages; skipped when offline-backed)
   const targetWidth = useMemo(() => pickFetchWidth(viewport.w), [viewport.w]);
   useEffect(() => {
-    if (!issueId || totalVisiblePages <= 1 || prefs.readingMode === 'scroll') return;
+    if (!issueId || isOfflineBacked || totalVisiblePages <= 1 || prefs.readingMode === 'scroll') return;
     const widthForPreload =
       prefs.readingMode === 'panel'
         ? Math.min(2400, Math.max(targetWidth, 2000))
@@ -496,6 +935,7 @@ export function ReaderPage() {
     };
   }, [
     issueId,
+    isOfflineBacked,
     totalVisiblePages,
     visiblePages,
     visiblePosByIndex,
@@ -629,6 +1069,10 @@ export function ReaderPage() {
 
   const handleToggleBookmark = useCallback(async () => {
     if (!issueId || totalRawPages === 0) return;
+    if (!isOnlineRef.current) {
+      showToast('Bookmarks require an internet connection');
+      return;
+    }
     if (currentBookmark) {
       try {
         await api.reader.deleteBookmark(currentBookmark.id);
@@ -756,11 +1200,13 @@ export function ReaderPage() {
         } else if (document.fullscreenElement) {
           void document.exitFullscreen().catch(() => undefined);
         } else if (manifest) {
-          flushProgress(true);
+          void finalizePreviousIssue(issueId);
           navigate(
-            manifest.readingList
-              ? `/reading-lists/${encodeURIComponent(manifest.readingList.id)}`
-              : `/series/${encodeURIComponent(manifest.series.id)}`
+            !isOnlineRef.current && isOfflineBackedRef.current && !manifest.readingList
+              ? '/downloads'
+              : manifest.readingList
+                ? `/reading-lists/${encodeURIComponent(manifest.readingList.id)}`
+                : `/series/${encodeURIComponent(manifest.series.id)}`
           );
         }
       }
@@ -804,21 +1250,28 @@ export function ReaderPage() {
         <AlertCircle className="h-8 w-8 text-red-400" />
         <p className="text-sm text-red-300">{error ?? 'Issue not found'}</p>
         <Link
-          to="/library"
+          to={isOnline ? '/library' : '/downloads'}
           className="rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink hover:bg-card-hover"
         >
-          Back to Library
+          {isOnline ? 'Back to Library' : 'Go to Downloads'}
         </Link>
       </div>
     );
   }
 
   const readingListCtx = manifest.readingList ?? null;
-  const backUrl = readingListCtx
-    ? `/reading-lists/${encodeURIComponent(readingListCtx.id)}`
-    : `/series/${encodeURIComponent(manifest.series.id)}`;
-  const backLabelShort = readingListCtx ? 'List' : 'Series';
-  const backLabelFull = readingListCtx ? 'Back to Reading List' : 'Back to Series';
+  const preferDownloadsBack = !isOnline && isOfflineBacked && !readingListCtx;
+  const backUrl = preferDownloadsBack
+    ? '/downloads'
+    : readingListCtx
+      ? `/reading-lists/${encodeURIComponent(readingListCtx.id)}`
+      : `/series/${encodeURIComponent(manifest.series.id)}`;
+  const backLabelShort = preferDownloadsBack ? 'Downloads' : readingListCtx ? 'List' : 'Series';
+  const backLabelFull = preferDownloadsBack
+    ? 'Back to Downloads'
+    : readingListCtx
+      ? 'Back to Reading List'
+      : 'Back to Series';
   const nextIssueUrl = manifest.nextIssueId ? buildIssueUrl(manifest.nextIssueId) : null;
   const nextIssueLabel = readingListCtx?.nextLabel ?? null;
 
@@ -866,6 +1319,7 @@ export function ReaderPage() {
             targetWidth={targetWidth}
             autoTrim={prefs.autoTrim}
             filterCss={filterCss}
+            resolvePageUrl={resolvePageUrl}
             onPrev={goPrevUnit}
             onNext={goNextUnit}
             onToggleHud={toggleHud}
@@ -888,6 +1342,7 @@ export function ReaderPage() {
             targetWidth={targetWidth}
             autoTrim={prefs.autoTrim}
             filterCss={filterCss}
+            resolvePageUrl={resolvePageUrl}
             onVisiblePageChange={handleScrollVisiblePage}
             onToggleHud={toggleHud}
           />
@@ -904,6 +1359,8 @@ export function ReaderPage() {
             targetWidth={targetWidth}
             autoTrim={prefs.autoTrim}
             filterCss={filterCss}
+            resolvePageUrl={resolvePageUrl}
+            resolvePanels={resolvePanels}
             onPrevPage={handlePanelPrevPage}
             onNextPage={handlePanelNextPage}
             onToggleHud={toggleHud}
@@ -932,6 +1389,7 @@ export function ReaderPage() {
         activePageIndices={activePageIndices}
         bookmarks={bookmarks}
         autoTrim={prefs.autoTrim}
+        resolvePageUrl={resolveThumbUrl}
         onSelectPage={(idx) => {
           jumpToPage(idx);
           setFilmstripOpen(false);
@@ -950,6 +1408,8 @@ export function ReaderPage() {
         backTo={backUrl}
         backLabel={backLabelShort}
         readingList={readingListCtx}
+        isOfflineCopy={isOfflineBacked}
+        isOnline={isOnline}
         readingMode={prefs.readingMode}
         pageLabel={pageLabel}
         stepHint={prefs.readingMode === 'panel' ? panelStepHint : null}
@@ -1016,8 +1476,12 @@ export function ReaderPage() {
         mediaType={manifest.series.mediaType}
         spreadState={spreadState}
         hiddenPageCount={hiddenPageCount}
+        saveStatus={prefsSaveStatus}
         onUpdate={updatePrefs}
-        onClose={() => setSettingsOpen(false)}
+        onClose={() => {
+          setSettingsOpen(false);
+          void flushPreferences(true);
+        }}
       />
 
       {/* End-of-Issue Transition Card */}

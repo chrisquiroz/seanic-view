@@ -18,6 +18,7 @@ import {
   series,
   type LibraryRootRow,
 } from '../db/schema.js';
+import { deleteCustomCoverFile } from '../services/customCoverService.js';
 import { SUPPORTED_EXTENSIONS } from '../services/fsBrowserService.js';
 import {
   configureSharpMemoryLimits,
@@ -304,24 +305,34 @@ class ScannerService {
       const existing = existingSeriesByKey.get(folderKey);
       if (existing) {
         seriesIdByFolderKey.set(folderKey, existing.id);
-        const needsUpdate =
-          existing.title !== plan.title ||
-          existing.sortTitle !== plan.sortTitle ||
-          (existing.franchiseGroup ?? null) !== plan.franchiseGroup ||
-          existing.mediaType !== root.mediaType ||
-          existing.folderPath !== plan.folderPath;
-        if (needsUpdate) {
-          await db
-            .update(series)
-            .set({
-              title: plan.title,
-              sortTitle: plan.sortTitle,
-              franchiseGroup: plan.franchiseGroup,
-              mediaType: root.mediaType,
-              folderPath: plan.folderPath,
-              updatedAt: now,
-            })
-            .where(eq(series.id, existing.id));
+        if (existing.metadataLocked) {
+          // Preserve manually locked title/sortTitle/franchiseGroup/mediaType; only sync path casing
+          if (existing.folderPath !== plan.folderPath) {
+            await db
+              .update(series)
+              .set({ folderPath: plan.folderPath, updatedAt: now })
+              .where(eq(series.id, existing.id));
+          }
+        } else {
+          const needsUpdate =
+            existing.title !== plan.title ||
+            existing.sortTitle !== plan.sortTitle ||
+            (existing.franchiseGroup ?? null) !== plan.franchiseGroup ||
+            existing.mediaType !== root.mediaType ||
+            existing.folderPath !== plan.folderPath;
+          if (needsUpdate) {
+            await db
+              .update(series)
+              .set({
+                title: plan.title,
+                sortTitle: plan.sortTitle,
+                franchiseGroup: plan.franchiseGroup,
+                mediaType: root.mediaType,
+                folderPath: plan.folderPath,
+                updatedAt: now,
+              })
+              .where(eq(series.id, existing.id));
+          }
         }
       } else {
         const newSeriesId = crypto.randomUUID();
@@ -517,7 +528,31 @@ class ScannerService {
         };
 
         if (existing) {
-          await db.update(issues).set(payload).where(eq(issues.id, existing.id));
+          if (existing.metadataLocked) {
+            // Preserve all manually locked metadata fields; only refresh structural file & page info
+            await db
+              .update(issues)
+              .set({
+                seriesId: targetSeriesId,
+                libraryRootId: root.id,
+                filePath: file.filePath,
+                fileName: file.fileName,
+                fileExtension: file.fileExtension,
+                fileSize: file.fileSize,
+                fileMtimeMs: file.fileMtimeMs,
+                pageCount: inspected.pages.length,
+                pagesJson: JSON.stringify(inspected.pages),
+                dimensionsProbed: allDimsKnown,
+                coverPath,
+                coverWidth,
+                coverHeight,
+                hasComicInfo: meta.hasComicInfo,
+                updatedAt: ts,
+              })
+              .where(eq(issues.id, existing.id));
+          } else {
+            await db.update(issues).set(payload).where(eq(issues.id, existing.id));
+          }
           await db.delete(pagePanels).where(eq(pagePanels.issueId, existing.id));
           await db.delete(pageHashes).where(eq(pageHashes.issueId, existing.id));
           await db.delete(issueSkippedPages).where(eq(issueSkippedPages.issueId, existing.id));
@@ -566,12 +601,28 @@ class ScannerService {
     for (const s of rootSeries) {
       const sIssues = await db.select().from(issues).where(eq(issues.seriesId, s.id));
       if (sIssues.length === 0) {
+        if (s.customCoverPath) {
+          await deleteCustomCoverFile(s.customCoverPath);
+        }
         await db.delete(series).where(eq(series.id, s.id));
         continue;
       }
       sIssues.sort(compareIssues);
       const first = sIssues[0]!;
       const coverIssue = sIssues.find((i) => i.coverPath !== null) ?? first;
+
+      if (s.metadataLocked) {
+        await db
+          .update(series)
+          .set({
+            issueCount: sIssues.length,
+            coverIssueId: coverIssue.id,
+            updatedAt: Date.now(),
+          })
+          .where(eq(series.id, s.id));
+        continue;
+      }
+
       const years = sIssues.map((i) => i.year).filter((y): y is number => y !== null);
       const startYear = years.length > 0 ? Math.min(...years) : null;
       const publisher = s.publisher ?? sIssues.find((i) => i.publisher)?.publisher ?? null;

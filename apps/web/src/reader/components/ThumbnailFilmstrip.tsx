@@ -10,6 +10,7 @@ interface ThumbnailFilmstripProps {
   activePageIndices: number[];
   bookmarks: Bookmark[];
   autoTrim: boolean;
+  resolvePageUrl?: (pageIndex: number, width: number, quality: number, trim: boolean) => string | null;
   onSelectPage: (pageIndex: number) => void;
   onDeleteBookmark: (bookmarkId: string) => void;
   onClose: () => void;
@@ -22,6 +23,7 @@ export function ThumbnailFilmstrip({
   activePageIndices,
   bookmarks,
   autoTrim,
+  resolvePageUrl,
   onSelectPage,
   onDeleteBookmark,
   onClose,
@@ -109,13 +111,21 @@ export function ThumbnailFilmstrip({
                     page.isWideSpread ? 'w-32' : 'w-16'
                   }`}
                 >
-                  <img
-                    src={api.media.pageUrl(issueId, page.index, 220, 72, autoTrim)}
-                    alt={`Page ${visiblePos + 1}`}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover"
-                  />
+                  {(() => {
+                    const src = resolvePageUrl
+                      ? resolvePageUrl(page.index, 220, 72, autoTrim)
+                      : api.media.pageUrl(issueId, page.index, 220, 72, autoTrim);
+                    if (!src) return <div className="h-full w-full animate-pulse bg-card-hover" />;
+                    return (
+                      <img
+                        src={src}
+                        alt={`Page ${visiblePos + 1}`}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover"
+                      />
+                    );
+                  })()}
                   {hasBookmark && (
                     <span className="absolute top-1 right-1 rounded bg-amber-500 p-0.5 text-black shadow">
                       <BookmarkIcon className="h-2.5 w-2.5 fill-current" />
@@ -149,12 +159,20 @@ export function ThumbnailFilmstrip({
                 onClick={() => onSelectPage(bm.pageIndex)}
                 className="flex items-center gap-2.5 text-left"
               >
-                <img
-                  src={api.media.pageUrl(issueId, bm.pageIndex, 220, 72, autoTrim)}
-                  alt={`Page ${bm.pageIndex + 1}`}
-                  loading="lazy"
-                  className="h-16 w-11 rounded object-cover ring-1 ring-line"
-                />
+                {(() => {
+                  const src = resolvePageUrl
+                    ? resolvePageUrl(bm.pageIndex, 220, 72, autoTrim)
+                    : api.media.pageUrl(issueId, bm.pageIndex, 220, 72, autoTrim);
+                  if (!src) return <div className="h-16 w-11 rounded bg-card-hover ring-1 ring-line" />;
+                  return (
+                    <img
+                      src={src}
+                      alt={`Page ${bm.pageIndex + 1}`}
+                      loading="lazy"
+                      className="h-16 w-11 rounded object-cover ring-1 ring-line"
+                    />
+                  );
+                })()}
                 <div className="pr-1">
                   <p className="text-xs font-semibold text-ink">
                     {(() => {

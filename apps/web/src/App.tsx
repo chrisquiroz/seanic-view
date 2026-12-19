@@ -1,8 +1,10 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
+import { PwaUpdateToast } from './components/PwaUpdateToast';
 import { useAuth } from './context/AuthContext';
 import { AccountPage } from './pages/AccountPage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
+import { DownloadsPage } from './pages/DownloadsPage';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { LoginPage } from './pages/LoginPage';
@@ -51,9 +53,10 @@ export function App() {
   if (loading) return <LoadingScreen />;
 
   return (
-    <Routes>
-      <Route
-        path="/setup"
+    <>
+      <Routes>
+        <Route
+          path="/setup"
         element={needsSetup ? <SetupPage /> : <Navigate to={user ? '/' : '/login'} replace />}
       />
       <Route
@@ -79,6 +82,7 @@ export function App() {
           <Route path="/shelves/:id" element={<ShelfDetailPage />} />
           <Route path="/reading-lists" element={<ReadingListsPage />} />
           <Route path="/reading-lists/:id" element={<ReadingListDetailPage />} />
+          <Route path="/downloads" element={<DownloadsPage />} />
           <Route path="/series/:id" element={<SeriesDetailPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/admin" element={<RequireAdminRoute />} />
@@ -86,7 +90,9 @@ export function App() {
         <Route path="/read/:issueId" element={<ReaderPage />} />
       </Route>
 
-      <Route path="*" element={<Navigate to={needsSetup ? '/setup' : user ? '/' : '/login'} replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to={needsSetup ? '/setup' : user ? '/' : '/login'} replace />} />
+      </Routes>
+      <PwaUpdateToast />
+    </>
   );
 }

@@ -2,76 +2,51 @@ import {
   ArrowRight,
   BookOpen,
   Clock,
-  Dices,
+  Compass,
   FolderOpen,
-  Loader2,
+  Globe,
+  Heart,
+  ImagePlus,
+  Layers,
+  ListOrdered,
   Play,
-  RefreshCw,
   Settings,
-  X,
+  Sparkles,
+  Star,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { HomeDashboardResponse, MediaType, SurpriseResponse } from '@seanic-view/shared';
+import type { FranchiseSummaryOption, HomeDashboardResponse } from '@seanic-view/shared';
 import { CoverImage } from '../components/CoverImage';
+import { CoverUploadModal } from '../components/CoverUploadModal';
 import { useAuth } from '../context/AuthContext';
-import { api, ApiError, formatIssueNumber, formatMediaTypeLabel, formatMediaTypeShort } from '../lib/api';
-
-const SURPRISE_BUTTONS: Array<{ mediaType: MediaType; label: string }> = [
-  { mediaType: 'COMIC', label: 'Random Comic Issue' },
-  { mediaType: 'STRIP', label: 'Random Comic Strip' },
-  { mediaType: 'MAGAZINE', label: 'Random Magazine' },
-];
+import { api, ApiError, formatIssueNumber, formatMediaTypeShort } from '../lib/api';
 
 export function HomePage() {
   const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
   const [data, setData] = useState<HomeDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [recentTab, setRecentTab] = useState<'issues' | 'series'>('issues');
+  const [coverModalFranchise, setCoverModalFranchise] = useState<FranchiseSummaryOption | null>(null);
 
-  const [surpriseLoading, setSurpriseLoading] = useState<MediaType | null>(null);
-  const [surpriseType, setSurpriseType] = useState<MediaType>('COMIC');
-  const [surprisePick, setSurprisePick] = useState<SurpriseResponse['pick']>(null);
-  const [surpriseEmpty, setSurpriseEmpty] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    api.home
-      .get()
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof ApiError ? err.message : 'Unable to load home dashboard');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+  const loadHome = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    setError(null);
+    try {
+      const res = await api.home.get();
+      setData(res);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load home dashboard');
+    } finally {
+      if (showSpinner) setLoading(false);
+    }
   }, []);
 
-  const handleSurprise = async (mediaType: MediaType) => {
-    setSurpriseLoading(mediaType);
-    setSurpriseType(mediaType);
-    setSurpriseEmpty(null);
-    try {
-      const res = await api.home.surprise(mediaType);
-      if (res.pick) {
-        setSurprisePick(res.pick);
-      } else {
-        setSurprisePick(null);
-        setSurpriseEmpty(`No ${formatMediaTypeLabel(mediaType).toLowerCase()}s found in your library yet.`);
-      }
-    } catch (err) {
-      setSurpriseEmpty(err instanceof ApiError ? err.message : 'Unable to pick a random issue');
-    } finally {
-      setSurpriseLoading(null);
-    }
-  };
+  useEffect(() => {
+    void loadHome(true);
+  }, [loadHome]);
 
   if (loading) {
     return (
@@ -110,7 +85,9 @@ export function HomePage() {
           <h1 className="text-2xl font-semibold tracking-tight text-ink">
             Welcome back{user?.displayName ? `, ${user.displayName}` : ''}
           </h1>
-          <p className="mt-1 text-sm text-ink-muted">Pick up right where you left off or discover something next.</p>
+          <p className="mt-1 text-sm text-ink-muted">
+            Pick up right where you left off or explore tailored runs from your collection.
+          </p>
         </div>
         <Link
           to="/library"
@@ -142,7 +119,7 @@ export function HomePage() {
         </div>
       ) : (
         <>
-          {/* Continue Reading / On Deck */}
+          {/* 1. Continue Reading & On Deck */}
           <section className="space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -157,7 +134,7 @@ export function HomePage() {
             {data.onDeck.length === 0 ? (
               <div className="rounded-2xl border border-line bg-card/60 px-5 py-8 text-center">
                 <p className="text-sm text-ink-muted">
-                  Nothing in progress yet. Start any issue and it will appear here alongside your next unread issue.
+                  Nothing in progress yet. Open any issue and it will appear here alongside your next unread issue.
                 </p>
               </div>
             ) : (
@@ -216,111 +193,276 @@ export function HomePage() {
             )}
           </section>
 
-          {/* Surprise Me */}
-          <section className="space-y-4">
-            <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card/80 p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-hover ring-1 ring-accent/30">
-                  <Dices className="h-5 w-5" />
+          {/* 2. Recommended For You */}
+          {data.recommended.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-accent" />
+                  <h2 className="text-base font-semibold text-ink">Recommended For You</h2>
                 </div>
-                <div>
-                  <h2 className="text-base font-semibold text-ink">Surprise Me</h2>
-                  <p className="text-xs text-ink-muted">Roll a random unread pick from your collection.</p>
-                </div>
+                <span className="text-xs text-ink-subtle">Picked from your taste & library</span>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {SURPRISE_BUTTONS.map(({ mediaType, label }) => (
-                  <button
-                    key={mediaType}
-                    type="button"
-                    disabled={surpriseLoading !== null}
-                    onClick={() => void handleSurprise(mediaType)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-obsidian px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:border-accent/60 hover:bg-card-hover disabled:opacity-50"
+
+              <div className="flex gap-4 overflow-x-auto pb-2">
+                {data.recommended.map(({ series: s, reason }) => (
+                  <Link
+                    key={s.id}
+                    to={`/series/${encodeURIComponent(s.id)}`}
+                    className="group flex w-36 shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/40 sm:w-40"
                   >
-                    {surpriseLoading === mediaType ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
-                    ) : (
-                      <Dices className="h-3.5 w-3.5 text-accent-hover" />
-                    )}
-                    {label}
-                  </button>
+                    <div className="relative aspect-[2/3] w-full overflow-hidden">
+                      <CoverImage
+                        issueId={s.coverIssueId}
+                        src={s.customCoverUrl ?? null}
+                        alt={s.title}
+                      />
+                      <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted uppercase ring-1 ring-line backdrop-blur-sm">
+                        {formatMediaTypeShort(s.mediaType)}
+                      </span>
+                      {(s.userMeta?.isFavorite || s.userMeta?.rating) && (
+                        <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold text-ink ring-1 ring-line">
+                          {s.userMeta.isFavorite && (
+                            <Heart className="h-2.5 w-2.5 fill-rose-400 text-rose-400" />
+                          )}
+                          {s.userMeta.rating && (
+                            <span className="inline-flex items-center gap-0.5 text-amber-300 tabular-nums">
+                              <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                              {s.userMeta.rating}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                      <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink ring-1 ring-line">
+                        {s.issueCount}
+                      </span>
+                    </div>
+                    <div className="flex flex-1 flex-col justify-between p-2.5">
+                      <p
+                        className="line-clamp-1 text-xs font-semibold text-ink group-hover:text-accent-hover"
+                        title={s.title}
+                      >
+                        {s.title}
+                      </p>
+                      <p className="mt-1 truncate text-[11px] font-medium text-accent-text" title={reason}>
+                        {reason}
+                      </p>
+                    </div>
+                  </Link>
                 ))}
               </div>
-            </div>
+            </section>
+          )}
 
-            {surpriseEmpty && (
-              <p className="text-xs text-ink-muted">{surpriseEmpty}</p>
-            )}
-
-            {surprisePick && (
-              <div className="relative flex flex-col gap-4 rounded-2xl border border-accent/40 bg-card p-4 shadow-xl sm:flex-row sm:items-center sm:p-5">
-                <button
-                  type="button"
-                  onClick={() => setSurprisePick(null)}
-                  aria-label="Dismiss pick"
-                  className="absolute top-3 right-3 rounded-lg p-1 text-ink-subtle hover:bg-card-hover hover:text-ink"
+          {/* 3. Browse by Franchise */}
+          {data.franchises.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-accent" />
+                  <h2 className="text-base font-semibold text-ink">Browse by Franchise</h2>
+                </div>
+                <Link
+                  to="/library?view=franchise"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-accent-hover transition-colors hover:text-ink"
                 >
-                  <X className="h-4 w-4" />
-                </button>
-                <div className="w-24 shrink-0 overflow-hidden rounded-xl border border-line shadow sm:w-28">
-                  <div className="aspect-[2/3]">
-                    <CoverImage issueId={surprisePick.issue.id} alt={surprisePick.issue.title} />
-                  </div>
-                </div>
-                <div className="min-w-0 flex-1 pr-6">
-                  <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent-hover uppercase">
-                    Random {formatMediaTypeLabel(surprisePick.series.mediaType)}
-                  </span>
-                  <h3 className="mt-2 truncate text-lg font-semibold text-ink">
-                    {surprisePick.series.title}
-                    {formatIssueNumber(surprisePick.issue.issueNumberText)
-                      ? ` ${formatIssueNumber(surprisePick.issue.issueNumberText)}`
-                      : ''}
-                  </h3>
-                  <p className="truncate text-xs text-ink-muted">
-                    {[
-                      surprisePick.issue.title !== surprisePick.series.title ? surprisePick.issue.title : null,
-                      surprisePick.issue.year,
-                      `${surprisePick.issue.pageCount} pages`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                  {surprisePick.issue.summary && (
-                    <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-subtle">
-                      {surprisePick.issue.summary}
-                    </p>
-                  )}
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <Link
-                      to={`/read/${encodeURIComponent(surprisePick.issue.id)}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
-                    >
-                      <BookOpen className="h-3.5 w-3.5" />
-                      Read Now
-                    </Link>
-                    <button
-                      type="button"
-                      disabled={surpriseLoading !== null}
-                      onClick={() => void handleSurprise(surpriseType)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink hover:bg-card-hover"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${surpriseLoading ? 'animate-spin' : ''}`} />
-                      Roll Again
-                    </button>
-                    <Link
-                      to={`/series/${encodeURIComponent(surprisePick.series.id)}`}
-                      className="inline-flex items-center rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted hover:bg-card-hover hover:text-ink"
-                    >
-                      View Series
-                    </Link>
-                  </div>
-                </div>
+                  All franchises
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
               </div>
-            )}
-          </section>
 
-          {/* Recently Added */}
+              <div className="flex gap-4 overflow-x-auto pb-2">
+                {data.franchises.map((f) => (
+                  <div
+                    key={f.franchiseKey}
+                    className="group relative flex w-36 shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/40 sm:w-40"
+                  >
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCoverModalFranchise(f);
+                        }}
+                        title={`Change cover for ${f.name}`}
+                        aria-label={`Change cover for ${f.name}`}
+                        className="sv-on-dark absolute top-2 right-2 z-10 rounded-lg bg-black/75 p-1.5 text-white/90 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus:opacity-100 hover:bg-accent hover:text-accent-fg"
+                      >
+                        <ImagePlus className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <Link
+                      to={`/library?franchise=${encodeURIComponent(f.name)}`}
+                      className="flex flex-1 flex-col"
+                    >
+                      <div className="relative aspect-[2/3] w-full overflow-hidden">
+                        <CoverImage
+                          issueId={f.coverIssueId}
+                          src={f.customCoverUrl}
+                          alt={f.name}
+                        />
+                        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-accent-fg uppercase shadow">
+                          <Layers className="h-2.5 w-2.5" />
+                          Franchise
+                        </span>
+                        <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink ring-1 ring-line backdrop-blur-sm">
+                          {f.seriesCount} series
+                        </span>
+                      </div>
+                      <div className="p-2.5">
+                        <p
+                          className="truncate text-xs font-semibold text-ink group-hover:text-accent-hover"
+                          title={f.name}
+                        >
+                          {f.name}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] text-ink-subtle">
+                          {f.issueCount} {f.issueCount === 1 ? 'issue' : 'issues'}
+                        </p>
+                      </div>
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 4. Start a New Run (Unread Series) */}
+          {data.unreadRuns.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Compass className="h-4 w-4 text-accent" />
+                  <h2 className="text-base font-semibold text-ink">Start a New Run</h2>
+                </div>
+                <span className="text-xs text-ink-subtle">Unread runs waiting in your collection</span>
+              </div>
+
+              <div className="flex gap-4 overflow-x-auto pb-2">
+                {data.unreadRuns.map((s) => (
+                  <Link
+                    key={s.id}
+                    to={`/series/${encodeURIComponent(s.id)}`}
+                    className="group flex w-36 shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/40 sm:w-40"
+                  >
+                    <div className="relative aspect-[2/3] w-full overflow-hidden">
+                      <CoverImage
+                        issueId={s.coverIssueId}
+                        src={s.customCoverUrl ?? null}
+                        alt={s.title}
+                      />
+                      <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted uppercase ring-1 ring-line">
+                        {formatMediaTypeShort(s.mediaType)}
+                      </span>
+                      <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink ring-1 ring-line">
+                        {s.issueCount}
+                      </span>
+                    </div>
+                    <div className="p-2.5">
+                      <p
+                        className="truncate text-xs font-semibold text-ink group-hover:text-accent-hover"
+                        title={s.title}
+                      >
+                        {s.title}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-ink-subtle">
+                        {s.publisher ??
+                          (s.startYear
+                            ? `${s.startYear} · ${s.issueCount} ${s.issueCount === 1 ? 'issue' : 'issues'}`
+                            : `${s.issueCount} ${s.issueCount === 1 ? 'issue' : 'issues'}`)}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 5. Active Reading Lists */}
+          {data.activeReadingLists.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <ListOrdered className="h-4 w-4 text-accent" />
+                  <h2 className="text-base font-semibold text-ink">Active Reading Lists</h2>
+                </div>
+                <Link
+                  to="/reading-lists"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-accent-hover transition-colors hover:text-ink"
+                >
+                  All reading lists
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {data.activeReadingLists.map((list) => {
+                  const isCompleted = list.matchedCount > 0 && list.readCount >= list.matchedCount;
+                  return (
+                    <div
+                      key={list.id}
+                      className="group flex flex-col justify-between gap-3 rounded-2xl border border-line bg-card p-3.5 transition-all hover:border-accent/60 hover:shadow-lg hover:shadow-black/30"
+                    >
+                      <Link
+                        to={`/reading-lists/${encodeURIComponent(list.id)}`}
+                        className="flex items-start gap-3"
+                      >
+                        {/* Compact cover thumbnail */}
+                        <div className="grid h-16 w-12 shrink-0 overflow-hidden rounded-lg border border-line bg-obsidian">
+                          <CoverImage issueId={list.coverIssueIds[0] ?? null} alt={list.name} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <h3 className="truncate text-sm font-semibold text-ink group-hover:text-accent-hover">
+                              {list.name}
+                            </h3>
+                            {list.isSharedWithAll && (
+                              <span
+                                title="Shared reading list"
+                                className="inline-flex shrink-0 items-center gap-0.5 rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-text"
+                              >
+                                <Globe className="h-2.5 w-2.5" />
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-xs text-ink-muted tabular-nums">
+                            {list.readCount} of {list.matchedCount} read
+                            {list.missingCount > 0 ? ` · ${list.missingCount} missing` : ''}
+                          </p>
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-obsidian ring-1 ring-line">
+                            <div
+                              className={`h-full rounded-full ${isCompleted ? 'bg-emerald-500' : 'bg-accent'}`}
+                              style={{ width: `${list.progressPercent}%` }}
+                            />
+                          </div>
+                        </div>
+                      </Link>
+
+                      <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-2.5">
+                        <Link
+                          to={`/reading-lists/${encodeURIComponent(list.id)}`}
+                          className="text-[11px] font-medium text-ink-muted hover:text-ink"
+                        >
+                          View order
+                        </Link>
+                        {list.resumeIssueId && (
+                          <Link
+                            to={`/read/${encodeURIComponent(list.resumeIssueId)}?listId=${encodeURIComponent(list.id)}`}
+                            className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+                          >
+                            <BookOpen className="h-3 w-3" />
+                            {list.readCount > 0 && !isCompleted ? 'Continue' : isCompleted ? 'Re-read' : 'Start'}
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* 6. Recently Added */}
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -391,7 +533,11 @@ export function HomePage() {
                     className="group flex w-36 shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 sm:w-40"
                   >
                     <div className="relative aspect-[2/3] w-full overflow-hidden">
-                      <CoverImage issueId={s.coverIssueId} alt={s.title} />
+                      <CoverImage
+                        issueId={s.coverIssueId}
+                        src={s.customCoverUrl ?? null}
+                        alt={s.title}
+                      />
                       <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted uppercase ring-1 ring-line">
                         {formatMediaTypeShort(s.mediaType)}
                       </span>
@@ -414,6 +560,26 @@ export function HomePage() {
           </section>
         </>
       )}
+
+      {/* Admin Franchise Cover Upload Modal */}
+      <CoverUploadModal
+        open={Boolean(coverModalFranchise)}
+        title={coverModalFranchise?.name ?? ''}
+        subtitle="Franchise Cover"
+        currentCustomCoverUrl={coverModalFranchise?.customCoverUrl ?? null}
+        fallbackIssueId={coverModalFranchise?.coverIssueId ?? null}
+        onUpload={async (dataUrl) => {
+          if (!coverModalFranchise) return;
+          await api.admin.catalog.uploadFranchiseCover(coverModalFranchise.name, dataUrl);
+          await loadHome(false);
+        }}
+        onReset={async () => {
+          if (!coverModalFranchise) return;
+          await api.admin.catalog.deleteFranchiseCover(coverModalFranchise.name);
+          await loadHome(false);
+        }}
+        onClose={() => setCoverModalFranchise(null)}
+      />
     </div>
   );
 }

@@ -114,7 +114,7 @@ export async function resolveReadingListNavigation(
   };
 }
 
-async function buildListSummaries(
+export async function buildListSummaries(
   rows: ReadingListRow[],
   userId: string
 ): Promise<ReadingListSummary[]> {

@@ -97,6 +97,7 @@ export const CreatedInviteResponseSchema = z.object({
   invite: InviteTokenSchema,
   token: z.string(),
   invitePath: z.string(),
+  inviteUrl: z.string().nullable().optional(),
 });
 export type CreatedInviteResponse = z.infer<typeof CreatedInviteResponseSchema>;
 
@@ -169,6 +170,8 @@ export const SeriesSchema = z.object({
   franchiseGroup: z.string().nullable(),
   folderPath: z.string(),
   coverIssueId: z.string().nullable(),
+  customCoverUrl: z.string().nullable().optional(),
+  customCoverUpdatedAt: z.number().int().nullable().optional(),
   issueCount: z.number().int(),
   summary: z.string().nullable(),
   publisher: z.string().nullable(),
@@ -181,6 +184,7 @@ export const SeriesSchema = z.object({
   externalId: z.string().nullable(),
   metadataUpdatedAt: z.number().int().nullable(),
   metadataMatchedAt: z.number().int().nullable().default(null),
+  metadataLocked: z.boolean().default(false),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
   readIssueCount: z.number().int().nonnegative().optional(),
@@ -198,6 +202,9 @@ export const FranchiseGroupSchema = z.object({
   seriesCount: z.number().int(),
   issueCount: z.number().int(),
   coverIssueId: z.string().nullable(),
+  description: z.string().nullable().optional(),
+  customCoverUrl: z.string().nullable().optional(),
+  customCoverUpdatedAt: z.number().int().nullable().optional(),
   mediaTypes: z.array(MediaTypeSchema),
   readIssueCount: z.number().int().nonnegative().optional(),
   inProgressIssueCount: z.number().int().nonnegative().optional(),
@@ -275,6 +282,7 @@ export const IssueSchema = z.object({
   externalSource: z.string().nullable(),
   externalId: z.string().nullable(),
   metadataMatchedAt: z.number().int().nullable().default(null),
+  metadataLocked: z.boolean().default(false),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
   progress: ReadingProgressSchema.nullable().optional(),
@@ -518,13 +526,6 @@ export const HomeRecentIssueSchema = z.object({
   progress: ReadingProgressSchema.nullable(),
 });
 export type HomeRecentIssue = z.infer<typeof HomeRecentIssueSchema>;
-
-export const HomeDashboardResponseSchema = z.object({
-  onDeck: z.array(OnDeckItemSchema),
-  recentIssues: z.array(HomeRecentIssueSchema),
-  recentSeries: z.array(SeriesSchema),
-});
-export type HomeDashboardResponse = z.infer<typeof HomeDashboardResponseSchema>;
 
 export const SurpriseResponseSchema = z.object({
   pick: z
@@ -980,3 +981,106 @@ export const AdminResetPasswordRequestSchema = z.object({
   newPassword: PasswordField,
 });
 export type AdminResetPasswordRequest = z.infer<typeof AdminResetPasswordRequestSchema>;
+
+// --- Phase 5: PWA Offline Downloads & Remote Sharing ---
+
+export const UpdateOfflineDownloadsCountRequestSchema = z.object({
+  count: z.number().int().min(0).max(10000),
+});
+export type UpdateOfflineDownloadsCountRequest = z.infer<
+  typeof UpdateOfflineDownloadsCountRequestSchema
+>;
+
+export const AdminServerInfoResponseSchema = z.object({
+  port: z.number().int().positive(),
+  lanUrls: z.array(z.string()),
+  publicBaseUrl: z.string().nullable(),
+  updatedAt: z.number().int().nullable(),
+});
+export type AdminServerInfoResponse = z.infer<typeof AdminServerInfoResponseSchema>;
+
+export const UpdateServerSettingsRequestSchema = z.object({
+  publicBaseUrl: z.string().trim().max(500).nullable().optional(),
+  clearPublicBaseUrl: z.boolean().optional(),
+});
+export type UpdateServerSettingsRequest = z.infer<typeof UpdateServerSettingsRequestSchema>;
+
+// --- Functional Polish Pack A: Custom Covers, Franchise Filter, Editable Metadata & Rich Home ---
+
+export const FranchiseSummaryOptionSchema = z.object({
+  name: z.string(),
+  franchiseKey: z.string(),
+  seriesCount: z.number().int().nonnegative(),
+  issueCount: z.number().int().nonnegative(),
+  coverIssueId: z.string().nullable(),
+  mediaTypes: z.array(MediaTypeSchema),
+  description: z.string().nullable(),
+  customCoverUrl: z.string().nullable(),
+  customCoverUpdatedAt: z.number().int().nullable(),
+});
+export type FranchiseSummaryOption = z.infer<typeof FranchiseSummaryOptionSchema>;
+
+export const RecommendedSeriesItemSchema = z.object({
+  series: SeriesSchema,
+  reason: z.string(),
+});
+export type RecommendedSeriesItem = z.infer<typeof RecommendedSeriesItemSchema>;
+
+export const HomeDashboardResponseSchema = z.object({
+  onDeck: z.array(OnDeckItemSchema),
+  recommended: z.array(RecommendedSeriesItemSchema),
+  franchises: z.array(FranchiseSummaryOptionSchema),
+  unreadRuns: z.array(SeriesSchema),
+  activeReadingLists: z.array(ReadingListSummarySchema),
+  recentIssues: z.array(HomeRecentIssueSchema),
+  recentSeries: z.array(SeriesSchema),
+});
+export type HomeDashboardResponse = z.infer<typeof HomeDashboardResponseSchema>;
+
+const MetadataTagArrayField = z.array(z.string().trim().min(1).max(120)).max(200);
+
+export const UpdateSeriesMetadataRequestSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(200).optional(),
+  sortTitle: z.string().trim().min(1).max(200).optional(),
+  franchiseGroup: z.string().trim().max(160).nullable().optional(),
+  mediaType: MediaTypeSchema.optional(),
+  publisher: z.string().trim().max(160).nullable().optional(),
+  startYear: z.number().int().min(1800).max(2150).nullable().optional(),
+  summary: z.string().trim().max(8000).nullable().optional(),
+  characters: MetadataTagArrayField.optional(),
+  teams: MetadataTagArrayField.optional(),
+  storyArcs: MetadataTagArrayField.optional(),
+  releaseDate: z.string().trim().max(40).nullable().optional(),
+  metadataLocked: z.boolean().optional(),
+});
+export type UpdateSeriesMetadataRequest = z.infer<typeof UpdateSeriesMetadataRequestSchema>;
+
+export const UpdateIssueMetadataRequestSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(240).optional(),
+  issueNumberText: z.string().trim().max(40).nullable().optional(),
+  issueNumberSort: z.number().finite().nullable().optional(),
+  volume: z.number().int().min(0).max(10000).nullable().optional(),
+  year: z.number().int().min(1800).max(2150).nullable().optional(),
+  releaseDate: z.string().trim().max(40).nullable().optional(),
+  writer: z.string().trim().max(300).nullable().optional(),
+  penciller: z.string().trim().max(300).nullable().optional(),
+  publisher: z.string().trim().max(160).nullable().optional(),
+  summary: z.string().trim().max(8000).nullable().optional(),
+  characters: MetadataTagArrayField.optional(),
+  teams: MetadataTagArrayField.optional(),
+  storyArcs: MetadataTagArrayField.optional(),
+  tags: MetadataTagArrayField.optional(),
+  metadataLocked: z.boolean().optional(),
+});
+export type UpdateIssueMetadataRequest = z.infer<typeof UpdateIssueMetadataRequestSchema>;
+
+export const UpdateFranchiseMetaRequestSchema = z.object({
+  description: z.string().trim().max(4000).nullable().optional(),
+});
+export type UpdateFranchiseMetaRequest = z.infer<typeof UpdateFranchiseMetaRequestSchema>;
+
+export const CustomCoverResponseSchema = z.object({
+  customCoverUrl: z.string().nullable(),
+  customCoverUpdatedAt: z.number().int().nullable(),
+});
+export type CustomCoverResponse = z.infer<typeof CustomCoverResponseSchema>;

@@ -14,6 +14,7 @@ const KEY_METRON_QUOTA_DATE = 'metron_quota_date';
 const KEY_METRON_QUOTA_USED = 'metron_quota_used';
 const KEY_METRON_SUSTAINED_REM = 'metron_sustained_remaining';
 const KEY_METRON_SUSTAINED_RESET = 'metron_sustained_reset_at';
+const KEY_PUBLIC_BASE_URL = 'public_base_url';
 
 const ENC_PREFIX = 'enc:v1:';
 let cachedKey: Buffer | null = null;
@@ -226,4 +227,52 @@ export async function updateMetadataSettings(patch: {
   }
 
   return getMetadataSettingsSummary();
+}
+
+/**
+ * Validates and strictly normalizes a public base URL to `parsed.origin`
+ * (allowing only `http:` or `https:`, stripping trailing slashes, paths, and queries).
+ */
+export function normalizePublicBaseUrl(raw: string): string {
+  const trimmed = raw.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('Public Base URL must be a valid URL (e.g. https://my-pc.tail1234.ts.net)');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Public Base URL must start with http:// or https://');
+  }
+  if (!parsed.hostname) {
+    throw new Error('Public Base URL must include a valid hostname');
+  }
+  return parsed.origin;
+}
+
+export async function getPublicBaseUrlSetting(): Promise<{
+  publicBaseUrl: string | null;
+  updatedAt: number | null;
+}> {
+  const row = await getRawSetting(KEY_PUBLIC_BASE_URL);
+  if (!row || !row.value.trim()) {
+    return { publicBaseUrl: null, updatedAt: row?.updatedAt ?? null };
+  }
+  try {
+    return { publicBaseUrl: normalizePublicBaseUrl(row.value), updatedAt: row.updatedAt };
+  } catch {
+    return { publicBaseUrl: null, updatedAt: row.updatedAt };
+  }
+}
+
+export async function setPublicBaseUrlSetting(
+  rawUrl: string | null
+): Promise<{ publicBaseUrl: string | null; updatedAt: number | null }> {
+  if (rawUrl === null || rawUrl.trim().length === 0) {
+    await deleteRawSetting(KEY_PUBLIC_BASE_URL);
+    return { publicBaseUrl: null, updatedAt: null };
+  }
+  const normalized = normalizePublicBaseUrl(rawUrl);
+  await setRawSetting(KEY_PUBLIC_BASE_URL, normalized);
+  return { publicBaseUrl: normalized, updatedAt: Date.now() };
 }

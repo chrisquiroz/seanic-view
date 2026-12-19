@@ -13,6 +13,7 @@ import { DuplicatePagesSection } from '../components/DuplicatePagesSection';
 import { FolderBrowserModal } from '../components/FolderBrowserModal';
 import { MetadataSettingsSection } from '../components/MetadataSettingsSection';
 import { ScanProgressBanner } from '../components/ScanProgressBanner';
+import { ServerSharingSection } from '../components/ServerSharingSection';
 import { UsersActivitySection } from '../components/UsersActivitySection';
 import { api, ApiError, formatMediaTypeLabel } from '../lib/api';
 
@@ -40,6 +41,7 @@ function formatDateShort(ts: number | null): string {
 export function AdminSettingsPage() {
   const [libraries, setLibraries] = useState<LibraryRoot[]>([]);
   const [loadingLibs, setLoadingLibs] = useState(true);
+  const [publicBaseUrl, setPublicBaseUrl] = useState<string | null>(null);
   const [libError, setLibError] = useState<string | null>(null);
   const [browserOpen, setBrowserOpen] = useState(false);
 
@@ -200,9 +202,12 @@ export function AdminSettingsPage() {
     }
   };
 
+  const formatInviteUrl = (invitePath: string) =>
+    `${publicBaseUrl || window.location.origin}${invitePath}`;
+
   const handleCopyInvite = async () => {
     if (!createdInvite) return;
-    const fullUrl = `${window.location.origin}${createdInvite.invitePath}`;
+    const fullUrl = formatInviteUrl(createdInvite.invitePath);
     try {
       await navigator.clipboard.writeText(fullUrl);
       setCopied(true);
@@ -336,6 +341,9 @@ export function AdminSettingsPage() {
       {/* Users & Activity Dashboard */}
       <UsersActivitySection />
 
+      {/* Remote Sharing & Server Info */}
+      <ServerSharingSection onPublicBaseUrlChange={setPublicBaseUrl} />
+
       {/* Invite Links */}
       <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
         <div className="flex items-start gap-3">
@@ -389,7 +397,7 @@ export function AdminSettingsPage() {
               <input
                 type="text"
                 readOnly
-                value={`${window.location.origin}${createdInvite.invitePath}`}
+                value={formatInviteUrl(createdInvite.invitePath)}
                 onFocus={(e) => e.currentTarget.select()}
                 className="min-w-0 flex-1 rounded-lg border border-line bg-obsidian px-3 py-1.5 font-mono text-xs text-ink focus:outline-none"
               />

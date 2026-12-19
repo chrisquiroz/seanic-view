@@ -56,6 +56,7 @@ export const series = sqliteTable(
     franchiseGroup: text('franchise_group'),
     folderPath: text('folder_path').notNull().unique(),
     coverIssueId: text('cover_issue_id'),
+    customCoverPath: text('custom_cover_path'),
     issueCount: integer('issue_count').notNull().default(0),
     summary: text('summary'),
     publisher: text('publisher'),
@@ -68,6 +69,7 @@ export const series = sqliteTable(
     externalId: text('external_id'),
     metadataUpdatedAt: integer('metadata_updated_at'),
     metadataMatchedAt: integer('metadata_matched_at'),
+    metadataLocked: integer('metadata_locked', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -118,6 +120,7 @@ export const issues = sqliteTable(
     externalSource: text('external_source'),
     externalId: text('external_id'),
     metadataMatchedAt: integer('metadata_matched_at'),
+    metadataLocked: integer('metadata_locked', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -395,10 +398,19 @@ export const issueSkippedPages = sqliteTable(
   ]
 );
 
+export const franchiseMeta = sqliteTable('franchise_meta', {
+  franchiseKey: text('franchise_key').primaryKey(),
+  displayName: text('display_name').notNull(),
+  description: text('description'),
+  customCoverPath: text('custom_cover_path'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
 export type UserRow = typeof users.$inferSelect;
 export type LibraryRootRow = typeof libraryRoots.$inferSelect;
 export type SeriesRow = typeof series.$inferSelect;
 export type IssueRow = typeof issues.$inferSelect;
+export type FranchiseMetaRow = typeof franchiseMeta.$inferSelect;
 export type ReadingProgressRow = typeof readingProgress.$inferSelect;
 export type BookmarkRow = typeof bookmarks.$inferSelect;
 export type UserSeriesMetaRow = typeof userSeriesMeta.$inferSelect;

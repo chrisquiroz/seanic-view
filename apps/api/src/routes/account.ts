@@ -2,6 +2,7 @@ import { and, count, eq, gte, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import {
   ChangePasswordRequestSchema,
+  UpdateOfflineDownloadsCountRequestSchema,
   UpdateProfileRequestSchema,
   UpdateThemeRequestSchema,
 } from '@seanic-view/shared';
@@ -167,4 +168,23 @@ accountRouter.get('/stats', async (req, res) => {
       Number(favSeriesRows[0]?.total ?? 0) + Number(favIssueRows[0]?.total ?? 0),
     activeReadingListsCount: Number(listRows[0]?.total ?? 0),
   });
+});
+
+accountRouter.put('/offline-downloads-count', async (req, res) => {
+  const parsed = UpdateOfflineDownloadsCountRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    throw new HttpError(400, formatZodError(parsed.error));
+  }
+
+  const [updated] = await db
+    .update(users)
+    .set({ offlineDownloadsCount: parsed.data.count })
+    .where(eq(users.id, req.user!.id))
+    .returning({ offlineDownloadsCount: users.offlineDownloadsCount });
+
+  if (!updated) {
+    throw new HttpError(404, 'User not found');
+  }
+
+  res.json({ offlineDownloadsCount: updated.offlineDownloadsCount });
 });

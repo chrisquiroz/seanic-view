@@ -63,6 +63,7 @@ interface LightweightIssue {
   externalSource: string | null;
   externalId: string | null;
   metadataMatchedAt: number | null;
+  metadataLocked: boolean;
 }
 
 class MetadataScraperService {
@@ -220,6 +221,7 @@ class MetadataScraperService {
           externalSource: issues.externalSource,
           externalId: issues.externalId,
           metadataMatchedAt: issues.metadataMatchedAt,
+          metadataLocked: issues.metadataLocked,
         })
         .from(issues)
         .where(inArray(issues.seriesId, seriesIds));
@@ -235,7 +237,9 @@ class MetadataScraperService {
       for (const s of targetSeries) {
         const list = issuesBySeries.get(s.id) ?? [];
         list.sort(compareIssues);
-        const queued = overwrite ? list : list.filter((i) => i.metadataMatchedAt === null);
+        // Never overwrite manually locked issues, even when overwrite=true
+        const unlocked = list.filter((i) => !i.metadataLocked);
+        const queued = overwrite ? unlocked : unlocked.filter((i) => i.metadataMatchedAt === null);
         this.status.skippedCount += list.length - queued.length;
         if (queued.length > 0) {
           queuedBySeries.set(s.id, queued);
@@ -453,6 +457,9 @@ class MetadataScraperService {
     match: ScrapedSeriesMatch,
     overwrite: boolean
   ): Promise<SeriesRow> {
+    if (existing.metadataLocked) {
+      return existing;
+    }
     const now = Date.now();
     const nextPublisher = overwrite ? match.publisher ?? existing.publisher : existing.publisher ?? match.publisher;
     const nextSummary = overwrite ? match.summary ?? existing.summary : existing.summary ?? match.summary;
@@ -527,7 +534,7 @@ class MetadataScraperService {
 
   private async rollupSeriesMetadata(seriesId: string): Promise<void> {
     const [s] = await db.select().from(series).where(eq(series.id, seriesId)).limit(1);
-    if (!s) return;
+    if (!s || s.metadataLocked) return;
 
     const sIssues = await db
       .select({

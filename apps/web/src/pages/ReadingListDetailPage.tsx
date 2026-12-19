@@ -5,6 +5,7 @@ import {
   ArrowUp,
   BookOpen,
   CheckCircle2,
+  Download,
   FileQuestion,
   Globe,
   GripVertical,
@@ -22,15 +23,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { ReadingListItem, ReadingListSummary } from '@seanic-view/shared';
 import { CoverImage } from '../components/CoverImage';
+import { DownloadIssueButton } from '../components/DownloadIssueButton';
 import { IssuePickerModal } from '../components/IssuePickerModal';
 import { useAuth } from '../context/AuthContext';
 import { api, ApiError, formatIssueNumber } from '../lib/api';
+import { useOffline } from '../offline';
 
 type FilterMode = 'all' | 'matched' | 'missing';
 
 export function ReadingListDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { isOnline, downloadedMap, downloadIssues } = useOffline();
   const isAdmin = user?.role === 'ADMIN';
   const navigate = useNavigate();
 
@@ -342,6 +346,65 @@ export function ReadingListDetailPage() {
               </Link>
             )}
 
+            {isOnline && list.matchedCount > 0 && (() => {
+              const matchedIds = items
+                .filter((it) => it.matchStatus === 'MATCHED' && it.issue)
+                .map((it) => it.issue!.id);
+              const next5Unread = items
+                .filter(
+                  (it) =>
+                    it.matchStatus === 'MATCHED' &&
+                    it.issue &&
+                    !it.issue.progress?.isCompleted &&
+                    !downloadedMap.has(it.issue.id)
+                )
+                .slice(0, 5)
+                .map((it) => it.issue!.id);
+              const allUndownloaded = matchedIds.filter((iid) => !downloadedMap.has(iid));
+              return (
+                <>
+                  {next5Unread.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        downloadIssues(next5Unread, { listId: list.id });
+                        showNotice(
+                          `Queued ${next5Unread.length} unread ${next5Unread.length === 1 ? 'issue' : 'issues'} for offline download.`
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-obsidian px-3 py-2 text-xs font-semibold text-ink hover:bg-card-hover"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download Next {next5Unread.length} Unread
+                    </button>
+                  )}
+                  {allUndownloaded.length > next5Unread.length && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          allUndownloaded.length > 20 &&
+                          !window.confirm(
+                            `Download all ${allUndownloaded.length} remaining matched issues in "${list.name}"? This may use significant storage on your device.`
+                          )
+                        ) {
+                          return;
+                        }
+                        downloadIssues(allUndownloaded, { listId: list.id });
+                        showNotice(
+                          `Queued ${allUndownloaded.length} matched issues for offline download.`
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted hover:bg-card-hover hover:text-ink"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download Arc ({allUndownloaded.length})
+                    </button>
+                  )}
+                </>
+              );
+            })()}
+
             {list.isOwner && (
               <>
                 <button
@@ -549,6 +612,7 @@ export function ReadingListDetailPage() {
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">
+                      <DownloadIssueButton issueId={item.issue.id} listId={list.id} />
                       <Link
                         to={`/read/${encodeURIComponent(item.issue.id)}?listId=${encodeURIComponent(list.id)}`}
                         className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover"

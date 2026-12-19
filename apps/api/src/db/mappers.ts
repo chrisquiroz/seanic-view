@@ -29,7 +29,52 @@ export function parseTagsJson(raw: string | null | undefined): string[] {
   }
 }
 
+export function extractCoverVersion(fileName: string | null | undefined, fallbackTs: number): number | null {
+  if (!fileName) return null;
+  const match = /_(\d{10,})\.webp$/i.exec(fileName);
+  if (match && match[1]) {
+    const parsed = Number.parseInt(match[1], 10);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return fallbackTs;
+}
+
+export function buildSeriesCoverUrl(
+  seriesId: string,
+  customCoverPath: string | null | undefined,
+  fallbackTs: number
+): { customCoverUrl: string | null; customCoverUpdatedAt: number | null } {
+  if (!customCoverPath) {
+    return { customCoverUrl: null, customCoverUpdatedAt: null };
+  }
+  const version = extractCoverVersion(customCoverPath, fallbackTs);
+  return {
+    customCoverUrl: `/api/series/${encodeURIComponent(seriesId)}/cover?v=${version ?? fallbackTs}`,
+    customCoverUpdatedAt: version,
+  };
+}
+
+export function buildFranchiseCoverUrl(
+  displayName: string,
+  customCoverPath: string | null | undefined,
+  fallbackTs: number
+): { customCoverUrl: string | null; customCoverUpdatedAt: number | null } {
+  if (!customCoverPath) {
+    return { customCoverUrl: null, customCoverUpdatedAt: null };
+  }
+  const version = extractCoverVersion(customCoverPath, fallbackTs);
+  return {
+    customCoverUrl: `/api/franchises/${encodeURIComponent(displayName)}/cover?v=${version ?? fallbackTs}`,
+    customCoverUpdatedAt: version,
+  };
+}
+
 export function toSeriesDto(row: SeriesRow): Series {
+  const { customCoverUrl, customCoverUpdatedAt } = buildSeriesCoverUrl(
+    row.id,
+    row.customCoverPath,
+    row.updatedAt
+  );
   return {
     id: row.id,
     libraryRootId: row.libraryRootId,
@@ -39,6 +84,8 @@ export function toSeriesDto(row: SeriesRow): Series {
     franchiseGroup: row.franchiseGroup ?? null,
     folderPath: row.folderPath,
     coverIssueId: row.coverIssueId ?? null,
+    customCoverUrl,
+    customCoverUpdatedAt,
     issueCount: row.issueCount,
     summary: row.summary ?? null,
     publisher: row.publisher ?? null,
@@ -51,6 +98,7 @@ export function toSeriesDto(row: SeriesRow): Series {
     externalId: row.externalId ?? null,
     metadataUpdatedAt: row.metadataUpdatedAt ?? null,
     metadataMatchedAt: row.metadataMatchedAt ?? null,
+    metadataLocked: Boolean(row.metadataLocked),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -110,6 +158,7 @@ export function toIssueDto(row: IssueSummaryRow): Issue {
     externalSource: row.externalSource ?? null,
     externalId: row.externalId ?? null,
     metadataMatchedAt: row.metadataMatchedAt ?? null,
+    metadataLocked: Boolean(row.metadataLocked),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

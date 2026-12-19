@@ -11,6 +11,7 @@ interface FitZoomViewportProps {
   targetWidth: number;
   autoTrim: boolean;
   filterCss?: string;
+  resolvePageUrl?: (pageIndex: number, width: number, quality: number, trim: boolean) => string | null;
   onPrev: () => void;
   onNext: () => void;
   onToggleHud: () => void;
@@ -42,6 +43,7 @@ export function FitZoomViewport({
   targetWidth,
   autoTrim,
   filterCss,
+  resolvePageUrl,
   onPrev,
   onNext,
   onToggleHud,
@@ -424,11 +426,26 @@ export function FitZoomViewport({
         className="flex shrink-0 items-center justify-center"
       >
         {slot.pages.map((page) => {
-          const url = `${api.media.pageUrl(issueId, page.index, perPageWidth, 82, autoTrim)}${
-            retryNonce > 0 ? `&r=${retryNonce}` : ''
-          }`;
+          const baseUrl = resolvePageUrl
+            ? resolvePageUrl(page.index, perPageWidth, 82, autoTrim)
+            : api.media.pageUrl(issueId, page.index, perPageWidth, 82, autoTrim);
+          const url =
+            baseUrl === null
+              ? null
+              : retryNonce > 0 && !baseUrl.startsWith('blob:')
+                ? `${baseUrl}&r=${retryNonce}`
+                : baseUrl;
           const failed = failedPages[page.index];
           const isLoaded = Boolean(loadedDims[page.index]);
+
+          if (url === null) {
+            return (
+              <div
+                key={page.index}
+                className="flex h-full min-w-[200px] flex-1 items-center justify-center"
+              />
+            );
+          }
 
           if (failed) {
             return (

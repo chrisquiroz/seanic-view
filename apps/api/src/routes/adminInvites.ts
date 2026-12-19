@@ -6,6 +6,7 @@ import { requireAdmin, requireAuth } from '../auth/middleware.js';
 import { generateInviteToken, hashInviteToken } from '../auth/password.js';
 import { db } from '../db/index.js';
 import { inviteTokens, users } from '../db/schema.js';
+import { getPublicBaseUrlSetting } from '../services/settingsService.js';
 import { formatZodError, getParam, HttpError } from '../utils/http.js';
 
 export const adminInvitesRouter = Router();
@@ -62,6 +63,9 @@ adminInvitesRouter.post('/', async (req, res) => {
     throw new HttpError(500, 'Failed to create invite token');
   }
 
+  const invitePath = `/register?token=${encodeURIComponent(rawToken)}`;
+  const { publicBaseUrl } = await getPublicBaseUrlSetting();
+
   res.status(201).json({
     invite: {
       id: inserted.id,
@@ -74,7 +78,8 @@ adminInvitesRouter.post('/', async (req, res) => {
       createdAt: inserted.createdAt,
     },
     token: rawToken,
-    invitePath: `/register?token=${encodeURIComponent(rawToken)}`,
+    invitePath,
+    inviteUrl: publicBaseUrl ? `${publicBaseUrl}${invitePath}` : null,
   });
 });
 

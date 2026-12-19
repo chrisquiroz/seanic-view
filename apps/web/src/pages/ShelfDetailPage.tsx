@@ -214,7 +214,11 @@ export function ShelfDetailPage({ quickKind }: { quickKind?: 'favorites' | 'want
                   )}
                   <Link to={`/series/${encodeURIComponent(s.id)}`} className="flex flex-1 flex-col">
                     <div className="relative aspect-[2/3] w-full overflow-hidden">
-                      <CoverImage issueId={s.coverIssueId} alt={s.title} />
+                      <CoverImage
+                        issueId={s.coverIssueId}
+                        src={s.customCoverUrl ?? null}
+                        alt={s.title}
+                      />
                       <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted uppercase ring-1 ring-line">
                         {formatMediaTypeShort(s.mediaType)}
                       </span>

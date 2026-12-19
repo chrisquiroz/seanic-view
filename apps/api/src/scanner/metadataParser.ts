@@ -47,7 +47,7 @@ function asInt(value: unknown, min: number, max: number): number | null {
   return num;
 }
 
-function parseIssueNumberSort(text: string): number | null {
+export function parseIssueNumberSort(text: string): number | null {
   const cleaned = text.trim().replace(/^#/, '');
   if (!cleaned) return null;
 

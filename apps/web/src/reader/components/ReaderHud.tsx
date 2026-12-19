@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Columns2,
   GalleryHorizontalEnd,
+  HardDrive,
   ListOrdered,
   Maximize2,
   Minimize2,
@@ -25,6 +26,8 @@ interface ReaderHudProps {
   backTo?: string;
   backLabel?: string;
   readingList?: ReadingListContext | null;
+  isOfflineCopy?: boolean;
+  isOnline?: boolean;
   readingMode: ReadingMode;
   pageLabel: string;
   stepHint?: string | null;
@@ -64,6 +67,8 @@ export function ReaderHud({
   backTo,
   backLabel,
   readingList,
+  isOfflineCopy = false,
+  isOnline = true,
   readingMode,
   pageLabel,
   stepHint,
@@ -127,6 +132,15 @@ export function ReaderHud({
                   <span className="tabular-nums">
                     • {readingList.position} / {readingList.totalMatched}
                   </span>
+                </span>
+              )}
+              {isOfflineCopy && (
+                <span
+                  title={isOnline ? 'Reading from local offline download' : 'Offline Mode — reading downloaded copy'}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300"
+                >
+                  <HardDrive className="h-2.5 w-2.5" />
+                  {isOnline ? 'Downloaded' : 'Offline'}
                 </span>
               )}
             </div>

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import {
   MediaTypeSchema,
@@ -17,7 +17,21 @@ import {
   toUserSeriesMetaDto,
   type IssueSummaryRow,
 } from '../db/mappers.js';
-import { issues, readingProgress, series, userSeriesMeta } from '../db/schema.js';
+import {
+  franchiseMeta,
+  issues,
+  readingLists,
+  readingProgress,
+  series,
+  userSeriesMeta,
+} from '../db/schema.js';
+import {
+  buildRecommendationsForUser,
+  type SeriesProgressSnapshot,
+} from '../services/recommendationService.js';
+import { compareNatural } from '../utils/paths.js';
+import { buildFranchiseSummaryOptions } from './library.js';
+import { buildListSummaries } from './readingLists.js';
 
 export const homeRouter = Router();
 
@@ -54,6 +68,7 @@ export const LIGHT_ISSUE_SELECT = {
   externalSource: issues.externalSource,
   externalId: issues.externalId,
   metadataMatchedAt: issues.metadataMatchedAt,
+  metadataLocked: issues.metadataLocked,
   createdAt: issues.createdAt,
   updatedAt: issues.updatedAt,
 };
@@ -193,22 +208,33 @@ homeRouter.get('/', async (req, res) => {
   onDeck.sort((a, b) => b.lastActivityAt - a.lastActivityAt);
   const topOnDeck = onDeck.slice(0, 16);
 
-  // 2. Recently Added Issues (batched)
-  const recentIssueRows = await db
-    .select({
-      issue: LIGHT_ISSUE_SELECT,
-      series: {
-        id: series.id,
-        title: series.title,
-        mediaType: series.mediaType,
-        franchiseGroup: series.franchiseGroup,
-        publisher: series.publisher,
-      },
-    })
-    .from(issues)
-    .innerJoin(series, eq(issues.seriesId, series.id))
-    .orderBy(desc(issues.createdAt))
-    .limit(16);
+  // 2. Batch-fetch remaining dashboard data in parallel (zero N+1 queries)
+  const [recentIssueRows, allSeriesRows, allFranchiseMetaRows, allUserSeriesMetaRows, visibleReadingLists] =
+    await Promise.all([
+      db
+        .select({
+          issue: LIGHT_ISSUE_SELECT,
+          series: {
+            id: series.id,
+            title: series.title,
+            mediaType: series.mediaType,
+            franchiseGroup: series.franchiseGroup,
+            publisher: series.publisher,
+          },
+        })
+        .from(issues)
+        .innerJoin(series, eq(issues.seriesId, series.id))
+        .orderBy(desc(issues.createdAt))
+        .limit(16),
+      db.select().from(series),
+      db.select().from(franchiseMeta),
+      db.select().from(userSeriesMeta).where(eq(userSeriesMeta.userId, userId)),
+      db
+        .select()
+        .from(readingLists)
+        .where(or(eq(readingLists.userId, userId), eq(readingLists.isSharedWithAll, true)))
+        .orderBy(desc(readingLists.updatedAt)),
+    ]);
 
   const recentIssues: HomeRecentIssue[] = recentIssueRows.map((row) => {
     const prog = progressByIssueId.get(row.issue.id) ?? null;
@@ -219,27 +245,20 @@ homeRouter.get('/', async (req, res) => {
     };
   });
 
-  // 3. Recently Added Series (batched progress & user meta)
-  const recentSeriesRows = await db
-    .select()
-    .from(series)
-    .orderBy(desc(series.createdAt))
-    .limit(16);
+  const metaMap = new Map(allUserSeriesMetaRows.map((m) => [m.seriesId, toUserSeriesMetaDto(m)]));
+  const progressSnapshotMap = new Map<string, SeriesProgressSnapshot>();
+  for (const [sid, bucket] of bySeries.entries()) {
+    progressSnapshotMap.set(sid, {
+      readIssueCount: bucket.completedIssueIds.size,
+      inProgressIssueCount: bucket.latestInProgress ? 1 : 0,
+      resumeIssueId: bucket.latestInProgress?.issue.id ?? null,
+    });
+  }
 
-  const recentSeriesIds = recentSeriesRows.map((s) => s.id);
-  const metaRows =
-    recentSeriesIds.length > 0
-      ? await db
-          .select()
-          .from(userSeriesMeta)
-          .where(and(eq(userSeriesMeta.userId, userId), inArray(userSeriesMeta.seriesId, recentSeriesIds)))
-      : [];
-  const metaMap = new Map(metaRows.map((m) => [m.seriesId, toUserSeriesMetaDto(m)]));
-
-  const recentSeries: Series[] = recentSeriesRows.map((row) => {
-    const bucket = bySeries.get(row.id);
-    const readIssueCount = bucket?.completedIssueIds.size ?? 0;
-    const inProgressIssueCount = bucket?.latestInProgress ? 1 : 0;
+  const hydrateSeries = (row: (typeof allSeriesRows)[number]): Series => {
+    const snap = progressSnapshotMap.get(row.id);
+    const readIssueCount = snap?.readIssueCount ?? 0;
+    const inProgressIssueCount = snap?.inProgressIssueCount ?? 0;
     const progressPercent =
       row.issueCount > 0 ? Math.min(100, Math.round((readIssueCount / row.issueCount) * 100)) : 0;
     return {
@@ -247,13 +266,78 @@ homeRouter.get('/', async (req, res) => {
       readIssueCount,
       inProgressIssueCount,
       progressPercent,
-      resumeIssueId: bucket?.latestInProgress?.issue.id ?? null,
+      resumeIssueId: snap?.resumeIssueId ?? null,
       userMeta: metaMap.get(row.id) ?? null,
     };
+  };
+
+  // 3. Recently Added Series
+  const recentSeries: Series[] = [...allSeriesRows]
+    .sort((a, b) => b.createdAt - a.createdAt || compareNatural(a.sortTitle, b.sortTitle))
+    .slice(0, 16)
+    .map(hydrateSeries);
+
+  // 4. Personalized Recommendations (local scoring + cold-start fallback)
+  const recommended = await buildRecommendationsForUser({
+    userId,
+    allSeries: allSeriesRows,
+    progressBySeriesId: progressSnapshotMap,
+    userSeriesMetaById: metaMap,
+    limit: 12,
   });
+
+  // 5. Top Franchises showcase (ordered by total issues desc, then series count, then name)
+  const franchises = buildFranchiseSummaryOptions(allSeriesRows, allFranchiseMetaRows)
+    .sort(
+      (a, b) =>
+        b.issueCount - a.issueCount ||
+        b.seriesCount - a.seriesCount ||
+        compareNatural(a.name, b.name)
+    )
+    .slice(0, 12);
+
+  // 6. Start a New Run (unread series, deduplicated against Recommended when possible)
+  const recommendedIds = new Set(recommended.map((r) => r.series.id));
+  const allUnread = allSeriesRows
+    .filter((s) => {
+      if (s.issueCount <= 0) return false;
+      const snap = progressSnapshotMap.get(s.id);
+      return !snap || (snap.readIssueCount === 0 && snap.inProgressIssueCount === 0);
+    })
+    .sort((a, b) => {
+      const aHasCover = a.coverIssueId || a.customCoverPath ? 1 : 0;
+      const bHasCover = b.coverIssueId || b.customCoverPath ? 1 : 0;
+      if (bHasCover !== aHasCover) return bHasCover - aHasCover;
+      if (b.issueCount !== a.issueCount) return b.issueCount - a.issueCount;
+      return b.createdAt - a.createdAt || compareNatural(a.sortTitle, b.sortTitle);
+    });
+  const distinctUnread = allUnread.filter((s) => !recommendedIds.has(s.id));
+  const unreadRuns: Series[] = (distinctUnread.length > 0 ? distinctUnread : allUnread)
+    .slice(0, 12)
+    .map(hydrateSeries);
+
+  // 7. Active Reading Lists (started & unfinished first, then unstarted, then completed)
+  const allListSummaries = await buildListSummaries(visibleReadingLists, userId);
+  const activeReadingLists = allListSummaries
+    .filter((list) => list.matchedCount > 0)
+    .sort((a, b) => {
+      const rank = (l: typeof a) => {
+        if (l.readCount > 0 && l.readCount < l.matchedCount) return 0; // Active in progress
+        if (l.readCount === 0) return 1; // Ready to start
+        return 2; // Finished
+      };
+      const diff = rank(a) - rank(b);
+      if (diff !== 0) return diff;
+      return b.updatedAt - a.updatedAt;
+    })
+    .slice(0, 8);
 
   res.json({
     onDeck: topOnDeck,
+    recommended,
+    franchises,
+    unreadRuns,
+    activeReadingLists,
     recentIssues,
     recentSeries,
   });

@@ -33,6 +33,8 @@ interface SmartPanelViewportProps {
   targetWidth: number;
   autoTrim: boolean;
   filterCss?: string;
+  resolvePageUrl?: (pageIndex: number, width: number, quality: number, trim: boolean) => string | null;
+  resolvePanels?: (pageIndex: number) => Promise<PanelBox[] | null>;
   onPrevPage: () => void;
   onNextPage: () => void;
   onToggleHud: () => void;
@@ -59,6 +61,8 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
       targetWidth,
       autoTrim,
       filterCss,
+      resolvePageUrl,
+      resolvePanels,
       onPrevPage,
       onNextPage,
       onToggleHud,
@@ -109,12 +113,14 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
         setPanels(null);
         setDetecting(true);
         let active = true;
-        api.reader
-          .getPanels(issueId, page.index, autoTrim)
-          .then((res) => {
-            panelMemoryCache.set(key, res.panels);
+        const fetcher = resolvePanels
+          ? resolvePanels(page.index).then((p) => p ?? [FULL_BOX])
+          : api.reader.getPanels(issueId, page.index, autoTrim).then((res) => res.panels);
+        fetcher
+          .then((resolved) => {
+            panelMemoryCache.set(key, resolved);
             if (active) {
-              setPanels(res.panels);
+              setPanels(resolved);
               setDetecting(false);
               setAnimate(true);
             }
@@ -129,7 +135,7 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
           active = false;
         };
       }
-    }, [issueId, page.index, page.width, page.height, autoTrim, key]);
+    }, [issueId, page.index, page.width, page.height, autoTrim, key, resolvePanels]);
 
     // Prefetch next visible page's panels quietly
     useEffect(() => {
@@ -139,13 +145,15 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
       const nextKey = cacheKey(issueId, nextIdx, autoTrim);
       if (panelMemoryCache.has(nextKey)) return;
       const timer = setTimeout(() => {
-        void api.reader
-          .getPanels(issueId, nextIdx, autoTrim)
-          .then((res) => panelMemoryCache.set(nextKey, res.panels))
+        const fetcher = resolvePanels
+          ? resolvePanels(nextIdx).then((p) => p ?? [FULL_BOX])
+          : api.reader.getPanels(issueId, nextIdx, autoTrim).then((res) => res.panels);
+        void fetcher
+          .then((resolved) => panelMemoryCache.set(nextKey, resolved))
           .catch(() => undefined);
       }, 250);
       return () => clearTimeout(timer);
-    }, [issueId, page.index, nextVisiblePageIndex, totalPages, autoTrim]);
+    }, [issueId, page.index, nextVisiblePageIndex, totalPages, autoTrim, resolvePanels]);
 
     const steps = useMemo<GuidedStep[]>(() => {
       if (!panels || panels.length <= 1) {
@@ -349,7 +357,9 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
 
     // Use slightly sharper fetch width so zoomed-in comic lettering stays crisp
     const fetchWidth = Math.min(2400, Math.max(targetWidth, 2000));
-    const pageUrl = api.media.pageUrl(issueId, page.index, fetchWidth, 84, autoTrim);
+    const pageUrl = resolvePageUrl
+      ? resolvePageUrl(page.index, fetchWidth, 84, autoTrim)
+      : api.media.pageUrl(issueId, page.index, fetchWidth, 84, autoTrim);
 
     return (
       <div
@@ -376,24 +386,26 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
           }}
           className="relative shrink-0"
         >
-          <img
-            key={`${page.index}-${autoTrim ? 1 : 0}`}
-            src={pageUrl}
-            alt={`Page ${page.index + 1}`}
-            draggable={false}
-            decoding="async"
-            onLoad={(e) => {
-              const img = e.currentTarget;
-              if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                setImgDims({ w: img.naturalWidth, h: img.naturalHeight });
-              }
-              setImgLoaded(true);
-            }}
-            style={{ filter: filterCss }}
-            className={`h-full w-full object-contain transition-opacity duration-150 ${
-              imgLoaded ? 'opacity-100' : 'opacity-20'
-            }`}
-          />
+          {pageUrl && (
+            <img
+              key={`${page.index}-${autoTrim ? 1 : 0}`}
+              src={pageUrl}
+              alt={`Page ${page.index + 1}`}
+              draggable={false}
+              decoding="async"
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                  setImgDims({ w: img.naturalWidth, h: img.naturalHeight });
+                }
+                setImgLoaded(true);
+              }}
+              style={{ filter: filterCss }}
+              className={`h-full w-full object-contain transition-opacity duration-150 ${
+                imgLoaded ? 'opacity-100' : 'opacity-20'
+              }`}
+            />
+          )}
 
           {/* Subtle dim mask around non-active panels when zoomed in */}
           {activeStep.kind === 'panel' && isMultiPanel && (

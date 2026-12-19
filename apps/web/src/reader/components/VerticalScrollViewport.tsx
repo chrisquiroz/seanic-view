@@ -21,6 +21,7 @@ interface VerticalScrollViewportProps {
   targetWidth: number;
   autoTrim: boolean;
   filterCss?: string;
+  resolvePageUrl?: (pageIndex: number, width: number, quality: number, trim: boolean) => string | null;
   onVisiblePageChange: (pageIndex: number) => void;
   onToggleHud: () => void;
 }
@@ -44,6 +45,7 @@ export function VerticalScrollViewport({
   targetWidth,
   autoTrim,
   filterCss,
+  resolvePageUrl,
   onVisiblePageChange,
   onToggleHud,
 }: VerticalScrollViewportProps) {
@@ -191,27 +193,34 @@ export function VerticalScrollViewport({
                   <span className="text-[11px] font-medium tabular-nums">Page {visiblePos + 1}</span>
                 </div>
               )}
-              {shouldMount && (
-                <img
-                  src={api.media.pageUrl(issueId, page.index, targetWidth, 82, autoTrim)}
-                  alt={`Page ${visiblePos + 1}`}
-                  loading="lazy"
-                  decoding="async"
-                  draggable={false}
-                  onLoad={() => {
-                    setLoadedPages((prev) => {
-                      if (prev.has(page.index)) return prev;
-                      const next = new Set(prev);
-                      next.add(page.index);
-                      return next;
-                    });
-                  }}
-                  style={{ filter: filterCss }}
-                  className={`block h-auto w-full transition-opacity duration-200 ${
-                    isLoaded ? 'opacity-100' : 'opacity-0'
-                  }`}
-                />
-              )}
+              {shouldMount &&
+                (() => {
+                  const src = resolvePageUrl
+                    ? resolvePageUrl(page.index, targetWidth, 82, autoTrim)
+                    : api.media.pageUrl(issueId, page.index, targetWidth, 82, autoTrim);
+                  if (!src) return null;
+                  return (
+                    <img
+                      src={src}
+                      alt={`Page ${visiblePos + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
+                      onLoad={() => {
+                        setLoadedPages((prev) => {
+                          if (prev.has(page.index)) return prev;
+                          const next = new Set(prev);
+                          next.add(page.index);
+                          return next;
+                        });
+                      }}
+                      style={{ filter: filterCss }}
+                      className={`block h-auto w-full transition-opacity duration-200 ${
+                        isLoaded ? 'opacity-100' : 'opacity-0'
+                      }`}
+                    />
+                  );
+                })()}
             </div>
           );
         })}

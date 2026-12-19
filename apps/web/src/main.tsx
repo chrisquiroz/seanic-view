@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { AuthProvider } from './context/AuthContext';
+import { OfflineProvider } from './offline';
 import './index.css';
 
 const rootEl = document.getElementById('root');
@@ -14,7 +15,9 @@ createRoot(rootEl).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <App />
+        <OfflineProvider>
+          <App />
+        </OfflineProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>

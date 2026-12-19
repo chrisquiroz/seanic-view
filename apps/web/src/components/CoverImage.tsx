@@ -1,18 +1,33 @@
 import { BookOpen } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 
 interface CoverImageProps {
   issueId: string | null;
+  src?: string | null;
   alt: string;
   className?: string;
 }
 
-export function CoverImage({ issueId, alt, className = '' }: CoverImageProps) {
-  const [failed, setFailed] = useState(false);
+export function CoverImage({ issueId, src, alt, className = '' }: CoverImageProps) {
+  const [customFailed, setCustomFailed] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
-  if (!issueId || failed) {
+  const usingCustom = Boolean(src && !customFailed);
+  const resolvedSrc = usingCustom ? src! : issueId && !fallbackFailed ? api.media.coverUrl(issueId) : null;
+
+  useEffect(() => {
+    setCustomFailed(false);
+    setFallbackFailed(false);
+    setLoaded(false);
+  }, [src, issueId]);
+
+  useEffect(() => {
+    setLoaded(false);
+  }, [resolvedSrc]);
+
+  if (!resolvedSrc) {
     return (
       <div
         className={`flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-card-elevated to-obsidian p-4 text-center ${className}`}
@@ -27,12 +42,19 @@ export function CoverImage({ issueId, alt, className = '' }: CoverImageProps) {
     <div className={`relative h-full w-full overflow-hidden bg-obsidian ${className}`}>
       {!loaded && <div className="absolute inset-0 animate-pulse bg-card-hover" />}
       <img
-        src={api.media.coverUrl(issueId)}
+        key={resolvedSrc}
+        src={resolvedSrc}
         alt={alt}
         loading="lazy"
         decoding="async"
         onLoad={() => setLoaded(true)}
-        onError={() => setFailed(true)}
+        onError={() => {
+          if (usingCustom) {
+            setCustomFailed(true);
+          } else {
+            setFallbackFailed(true);
+          }
+        }}
         className={`h-full w-full object-cover transition-opacity duration-300 ${
           loaded ? 'opacity-100' : 'opacity-0'
         }`}

@@ -45,6 +45,7 @@ const INIT_STATEMENTS: string[] = [
     franchise_group TEXT,
     folder_path TEXT NOT NULL UNIQUE,
     cover_issue_id TEXT,
+    custom_cover_path TEXT,
     issue_count INTEGER NOT NULL DEFAULT 0,
     summary TEXT,
     publisher TEXT,
@@ -57,6 +58,7 @@ const INIT_STATEMENTS: string[] = [
     external_id TEXT,
     metadata_updated_at INTEGER,
     metadata_matched_at INTEGER,
+    metadata_locked INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
@@ -97,6 +99,7 @@ const INIT_STATEMENTS: string[] = [
     external_source TEXT,
     external_id TEXT,
     metadata_matched_at INTEGER,
+    metadata_locked INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
@@ -262,6 +265,13 @@ const INIT_STATEMENTS: string[] = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_issue_skipped_pages_unique ON issue_skipped_pages(issue_id, page_index)`,
   `CREATE INDEX IF NOT EXISTS idx_issue_skipped_pages_rule ON issue_skipped_pages(rule_id)`,
+  `CREATE TABLE IF NOT EXISTS franchise_meta (
+    franchise_key TEXT PRIMARY KEY NOT NULL,
+    display_name TEXT NOT NULL,
+    description TEXT,
+    custom_cover_path TEXT,
+    updated_at INTEGER NOT NULL
+  )`,
 ];
 
 async function ensureColumn(tableName: string, columnName: string, definitionSql: string): Promise<boolean> {
@@ -306,4 +316,9 @@ export async function initializeDatabase(): Promise<void> {
   // Phase 4 user columns (session invalidation on password change/reset + Phase 5 offline counter)
   await ensureColumn('users', 'token_version', 'INTEGER NOT NULL DEFAULT 1');
   await ensureColumn('users', 'offline_downloads_count', 'INTEGER NOT NULL DEFAULT 0');
+
+  // Functional Polish Pack A columns (custom covers + metadata locks)
+  await ensureColumn('series', 'custom_cover_path', 'TEXT');
+  await ensureColumn('series', 'metadata_locked', 'INTEGER NOT NULL DEFAULT 0');
+  await ensureColumn('issues', 'metadata_locked', 'INTEGER NOT NULL DEFAULT 0');
 }

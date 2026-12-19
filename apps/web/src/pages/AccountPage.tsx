@@ -3,6 +3,7 @@ import {
   Calendar,
   CalendarDays,
   Check,
+  Download,
   Heart,
   KeyRound,
   ListOrdered,
@@ -10,14 +11,18 @@ import {
   Lock,
   Moon,
   Palette,
+  Share,
   Shield,
+  Smartphone,
   Sun,
   User as UserIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { PersonalStatsResponse, ThemeId } from '@seanic-view/shared';
 import { useAuth } from '../context/AuthContext';
 import { api, ApiError } from '../lib/api';
+import { useOffline } from '../offline';
 import { applyThemeToDocument, THEMES, type ThemeDefinition } from '../themes';
 
 function ThemeMiniPreview({ theme }: { theme: ThemeDefinition }) {
@@ -113,6 +118,8 @@ function ThemeMiniPreview({ theme }: { theme: ThemeDefinition }) {
 
 export function AccountPage() {
   const { user, setUser } = useAuth();
+  const { canInstall, isInstalled, isIosSafari, promptInstall, downloads } = useOffline();
+  const [installing, setInstalling] = useState(false);
 
   const [savingThemeId, setSavingThemeId] = useState<ThemeId | null>(null);
   const [themeError, setThemeError] = useState<string | null>(null);
@@ -282,6 +289,71 @@ export function AccountPage() {
           </p>
         </div>
       </div>
+
+      {/* Install App (PWA) & Offline Downloads */}
+      <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text ring-1 ring-accent/25">
+              <Smartphone className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-ink">Install App &amp; Offline Reading</h2>
+                {isInstalled && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    <Check className="h-2.5 w-2.5" />
+                    Installed
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {isInstalled
+                  ? 'Seanic View is installed on this device. Open your Downloads manager to manage offline comics.'
+                  : canInstall
+                    ? 'Install Seanic View to your home screen for fullscreen reading and instant offline access.'
+                    : isIosSafari
+                      ? 'On iPhone or iPad, install via Safari: tap the Share icon, then choose “Add to Home Screen”.'
+                      : 'When opened over HTTPS (such as Tailscale Funnel), use your browser’s Install App / Add to Home Screen option.'}
+              </p>
+              {!isInstalled && isIosSafari && (
+                <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian/60 px-2.5 py-1 text-[11px] font-medium text-ink">
+                  <Share className="h-3.5 w-3.5 text-accent-text" />
+                  Tap Share → Add to Home Screen → Add
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {canInstall && (
+              <button
+                type="button"
+                disabled={installing}
+                onClick={async () => {
+                  setInstalling(true);
+                  try {
+                    await promptInstall();
+                  } finally {
+                    setInstalling(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
+              >
+                {installing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Smartphone className="h-3.5 w-3.5" />}
+                Install Seanic View
+              </button>
+            )}
+            <Link
+              to="/downloads"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-obsidian px-3.5 py-2 text-xs font-semibold text-ink hover:bg-card-hover"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Downloads ({downloads.length})
+            </Link>
+          </div>
+        </div>
+      </section>
 
       {/* Theme Gallery */}
       <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">

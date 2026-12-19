@@ -1,14 +1,18 @@
 import type {
+  AdminServerInfoResponse,
   AdminUsersActivityResponse,
   AuthStatusResponse,
   Bookmark,
   BrowseResponse,
   CreatedInviteResponse,
+  CustomCoverResponse,
   DuplicateCluster,
   DuplicateScanStatus,
+  FranchiseSummaryOption,
   HomeDashboardResponse,
   InviteCheckResponse,
   InviteToken,
+  Issue,
   IssueDetailResponse,
   IssueManifestResponse,
   IssueSearchResult,
@@ -29,6 +33,7 @@ import type {
   ReadingProgress,
   RematchReadingListResponse,
   ScanStatus,
+  Series,
   SeriesDetailResponse,
   ShelfDetailResponse,
   ShelfMembership,
@@ -36,10 +41,12 @@ import type {
   ShelfType,
   SkippedPageRule,
   SmartShelfRules,
-  SurpriseResponse,
   TestMetadataProviderResponse,
   ThemeId,
+  UpdateFranchiseMetaRequest,
+  UpdateIssueMetadataRequest,
   UpdateMetadataSettingsRequest,
+  UpdateSeriesMetadataRequest,
   User,
   UserIssueMeta,
   UserRole,
@@ -106,8 +113,6 @@ export const api = {
   },
   home: {
     get: () => requestJson<HomeDashboardResponse>('/api/home'),
-    surprise: (mediaType: MediaType) =>
-      requestJson<SurpriseResponse>(`/api/home/surprise?mediaType=${encodeURIComponent(mediaType)}`),
   },
   account: {
     updateTheme: (themeId: ThemeId) =>
@@ -126,6 +131,11 @@ export const api = {
         body: JSON.stringify(payload),
       }),
     getStats: () => requestJson<PersonalStatsResponse>('/api/me/stats'),
+    updateOfflineDownloadsCount: (count: number) =>
+      requestJson<{ offlineDownloadsCount: number }>('/api/me/offline-downloads-count', {
+        method: 'PUT',
+        body: JSON.stringify({ count }),
+      }),
   },
   userMeta: {
     getSeries: (seriesId: string) =>
@@ -204,6 +214,10 @@ export const api = {
       if (params.q && params.q.trim()) search.set('q', params.q.trim());
       if (params.franchise) search.set('franchise', params.franchise);
       return requestJson<{ items: LibraryGridItem[]; total: number }>(`/api/library/series?${search.toString()}`);
+    },
+    listFranchises: (mediaType?: MediaFilter) => {
+      const qs = mediaType && mediaType !== 'ALL' ? `?mediaType=${encodeURIComponent(mediaType)}` : '';
+      return requestJson<{ franchises: FranchiseSummaryOption[] }>(`/api/library/franchises${qs}`);
     },
     getSeries: (id: string) => requestJson<SeriesDetailResponse>(`/api/library/series/${encodeURIComponent(id)}`),
     getIssue: (id: string) => requestJson<IssueDetailResponse>(`/api/library/issues/${encodeURIComponent(id)}`),
@@ -293,6 +307,17 @@ export const api = {
         body: JSON.stringify(payload ?? {}),
       }),
     getScanStatus: () => requestJson<ScanStatus>('/api/admin/scan/status'),
+    server: {
+      getInfo: () => requestJson<AdminServerInfoResponse>('/api/admin/server/info'),
+      updateSettings: (payload: {
+        publicBaseUrl?: string | null;
+        clearPublicBaseUrl?: boolean;
+      }) =>
+        requestJson<AdminServerInfoResponse>('/api/admin/server/settings', {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        }),
+    },
     listInvites: () => requestJson<{ invites: InviteToken[] }>('/api/admin/invites'),
     createInvite: (payload: { label?: string; expiresInDays?: number | null }) =>
       requestJson<CreatedInviteResponse>('/api/admin/invites', {
@@ -393,6 +418,54 @@ export const api = {
           body: JSON.stringify({ hashes }),
         }),
     },
+    catalog: {
+      uploadFranchiseCover: (franchiseName: string, dataUrl: string) =>
+        requestJson<CustomCoverResponse>(
+          `/api/admin/franchises/${encodeURIComponent(franchiseName)}/cover`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ dataUrl }),
+          }
+        ),
+      deleteFranchiseCover: (franchiseName: string) =>
+        requestJson<CustomCoverResponse>(
+          `/api/admin/franchises/${encodeURIComponent(franchiseName)}/cover`,
+          { method: 'DELETE' }
+        ),
+      updateFranchiseMeta: (franchiseName: string, payload: UpdateFranchiseMetaRequest) =>
+        requestJson<{
+          franchise: {
+            franchiseKey: string;
+            displayName: string;
+            description: string | null;
+            customCoverUrl: string | null;
+            customCoverUpdatedAt: number | null;
+            updatedAt: number;
+          };
+        }>(`/api/admin/franchises/${encodeURIComponent(franchiseName)}/meta`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        }),
+      uploadSeriesCover: (seriesId: string, dataUrl: string) =>
+        requestJson<CustomCoverResponse>(`/api/admin/series/${encodeURIComponent(seriesId)}/cover`, {
+          method: 'POST',
+          body: JSON.stringify({ dataUrl }),
+        }),
+      deleteSeriesCover: (seriesId: string) =>
+        requestJson<CustomCoverResponse>(`/api/admin/series/${encodeURIComponent(seriesId)}/cover`, {
+          method: 'DELETE',
+        }),
+      updateSeriesMetadata: (seriesId: string, payload: UpdateSeriesMetadataRequest) =>
+        requestJson<{ series: Series }>(`/api/admin/series/${encodeURIComponent(seriesId)}/metadata`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        }),
+      updateIssueMetadata: (issueId: string, payload: UpdateIssueMetadataRequest) =>
+        requestJson<{ issue: Issue }>(`/api/admin/issues/${encodeURIComponent(issueId)}/metadata`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        }),
+    },
   },
   reader: {
     getManifest: (issueId: string, listId?: string | null) => {
@@ -444,10 +517,14 @@ export const api = {
       }),
     getPreferences: () =>
       requestJson<{ preferences: ReaderPreferences; updatedAt: number | null }>('/api/me/preferences'),
-    savePreferences: (payload: Partial<ReaderPreferences>) =>
+    savePreferences: (
+      payload: Partial<ReaderPreferences>,
+      options?: { keepalive?: boolean }
+    ) =>
       requestJson<{ preferences: ReaderPreferences; updatedAt: number }>('/api/me/preferences', {
         method: 'PUT',
         body: JSON.stringify(payload),
+        keepalive: options?.keepalive,
       }),
   },
   media: {

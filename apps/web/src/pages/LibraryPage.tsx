@@ -1,8 +1,29 @@
-import { ArrowLeft, Check, FolderOpen, Heart, Layers, LayoutGrid, Search, Settings, Star, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  FolderOpen,
+  Heart,
+  ImagePlus,
+  Layers,
+  LayoutGrid,
+  Loader2,
+  Pencil,
+  Save,
+  Search,
+  Settings,
+  Star,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { LibraryGridItem, LibraryViewMode, MediaFilter } from '@seanic-view/shared';
+import type {
+  FranchiseSummaryOption,
+  LibraryGridItem,
+  LibraryViewMode,
+  MediaFilter,
+} from '@seanic-view/shared';
 import { CoverImage } from '../components/CoverImage';
+import { CoverUploadModal } from '../components/CoverUploadModal';
 import { useAuth } from '../context/AuthContext';
 import { api, ApiError, formatMediaTypeShort } from '../lib/api';
 
@@ -15,6 +36,7 @@ const MEDIA_PILLS: Array<{ value: MediaFilter; label: string }> = [
 
 export function LibraryPage() {
   const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
   const [searchParams, setSearchParams] = useSearchParams();
 
   const rawMedia = (searchParams.get('media') ?? 'ALL').toUpperCase();
@@ -28,8 +50,20 @@ export function LibraryPage() {
   const [debouncedQuery, setDebouncedQuery] = useState(urlQuery);
 
   const [items, setItems] = useState<LibraryGridItem[]>([]);
+  const [franchises, setFranchises] = useState<FranchiseSummaryOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  // Admin cover upload & franchise description state
+  const [coverModalTarget, setCoverModalTarget] = useState<{
+    name: string;
+    customCoverUrl: string | null;
+    coverIssueId: string | null;
+  } | null>(null);
+  const [editingFranchiseDesc, setEditingFranchiseDesc] = useState(false);
+  const [franchiseDescDraft, setFranchiseDescDraft] = useState('');
+  const [savingFranchiseDesc, setSavingFranchiseDesc] = useState(false);
 
   useEffect(() => {
     setSearchInput(urlQuery);
@@ -49,6 +83,19 @@ export function LibraryPage() {
     }, 220);
     return () => clearTimeout(timer);
   }, [searchInput, searchParams, setSearchParams]);
+
+  const loadFranchises = useCallback(async () => {
+    try {
+      const res = await api.library.listFranchises(mediaType);
+      setFranchises(res.franchises);
+    } catch {
+      // Non-blocking: keep previous list on transient error
+    }
+  }, [mediaType]);
+
+  useEffect(() => {
+    void loadFranchises();
+  }, [loadFranchises, refreshTick]);
 
   useEffect(() => {
     let active = true;
@@ -75,7 +122,18 @@ export function LibraryPage() {
     return () => {
       active = false;
     };
-  }, [mediaType, viewMode, debouncedQuery, activeFranchise]);
+  }, [mediaType, viewMode, debouncedQuery, activeFranchise, refreshTick]);
+
+  const activeFranchiseInfo = useMemo(() => {
+    if (!activeFranchise) return null;
+    const key = activeFranchise.trim().toLowerCase();
+    return franchises.find((f) => f.franchiseKey === key) ?? null;
+  }, [activeFranchise, franchises]);
+
+  useEffect(() => {
+    setEditingFranchiseDesc(false);
+    setFranchiseDescDraft(activeFranchiseInfo?.description ?? '');
+  }, [activeFranchise, activeFranchiseInfo?.description]);
 
   const updateParams = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams);
@@ -86,25 +144,44 @@ export function LibraryPage() {
     setSearchParams(next, { replace: false });
   };
 
+  const handleSaveFranchiseDescription = async () => {
+    if (!activeFranchise) return;
+    const targetName = activeFranchiseInfo?.name ?? activeFranchise;
+    setSavingFranchiseDesc(true);
+    setError(null);
+    try {
+      await api.admin.catalog.updateFranchiseMeta(targetName, {
+        description: franchiseDescDraft.trim() || null,
+      });
+      setEditingFranchiseDesc(false);
+      setRefreshTick((t) => t + 1);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to update franchise description');
+    } finally {
+      setSavingFranchiseDesc(false);
+    }
+  };
+
   const hasFilters = mediaType !== 'ALL' || debouncedQuery.length > 0 || Boolean(activeFranchise);
+  const selectedDropdownValue = activeFranchiseInfo?.name ?? activeFranchise ?? '';
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      {/* Header + Stacked Search & Franchise Dropdown */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           {activeFranchise ? (
             <button
               type="button"
-              onClick={() => updateParams({ franchise: null, view: 'franchise' })}
+              onClick={() => updateParams({ franchise: null })}
               className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-accent-hover transition-colors hover:text-ink"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Franchises
+              All Franchises
             </button>
           ) : null}
           <h1 className="text-2xl font-semibold tracking-tight text-ink">
-            {activeFranchise ? activeFranchise : 'Library'}
+            {activeFranchiseInfo?.name ?? activeFranchise ?? 'Library'}
           </h1>
           <p className="mt-1 text-sm text-ink-muted">
             {loading
@@ -115,29 +192,184 @@ export function LibraryPage() {
           </p>
         </div>
 
-        {/* Search Input */}
-        <div className="relative w-full lg:w-80">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search title, writer, artist, character, arc…"
-            aria-label="Search library"
-            className="w-full rounded-xl border border-line bg-card py-2.5 pr-9 pl-10 text-sm text-ink placeholder:text-ink-subtle transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-          />
-          {searchInput && (
-            <button
-              type="button"
-              onClick={() => setSearchInput('')}
-              aria-label="Clear search"
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-ink-subtle hover:text-ink"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+        {/* Search Bar + Franchise Dropdown directly underneath */}
+        <div className="flex w-full flex-col gap-2 lg:w-80">
+          <div className="relative w-full">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search title, writer, artist, character, arc…"
+              aria-label="Search library"
+              className="w-full rounded-xl border border-line bg-card py-2.5 pr-9 pl-10 text-sm text-ink placeholder:text-ink-subtle transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => setSearchInput('')}
+                aria-label="Clear search"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-ink-subtle hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {franchises.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1">
+                <Layers className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
+                <select
+                  aria-label="Filter by franchise"
+                  value={selectedDropdownValue}
+                  onChange={(e) => updateParams({ franchise: e.target.value || null })}
+                  className="w-full appearance-none rounded-xl border border-line bg-card py-2 pr-8 pl-8 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                >
+                  <option value="">All Franchises ({franchises.length})</option>
+                  {activeFranchise && !activeFranchiseInfo && (
+                    <option value={activeFranchise}>{activeFranchise}</option>
+                  )}
+                  {franchises.map((f) => (
+                    <option key={f.franchiseKey} value={f.name}>
+                      {f.name} ({f.seriesCount})
+                    </option>
+                  ))}
+                </select>
+                <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[10px] text-ink-subtle">
+                  ▾
+                </span>
+              </div>
+              {activeFranchise && (
+                <button
+                  type="button"
+                  onClick={() => updateParams({ franchise: null })}
+                  title="Clear franchise filter"
+                  aria-label="Clear franchise filter"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink-muted transition-colors hover:border-accent/60 hover:text-ink"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>
+
+      {/* Active Franchise Banner */}
+      {activeFranchise && (
+        <section className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-4 sm:flex-row sm:items-start sm:p-5">
+          <div className="w-24 shrink-0 self-center overflow-hidden rounded-xl border border-line shadow-md sm:w-28 sm:self-start">
+            <div className="aspect-[2/3]">
+              <CoverImage
+                issueId={activeFranchiseInfo?.coverIssueId ?? null}
+                src={activeFranchiseInfo?.customCoverUrl ?? null}
+                alt={activeFranchiseInfo?.name ?? activeFranchise}
+              />
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent-text">
+                  <Layers className="h-3 w-3" />
+                  Franchise
+                </span>
+                {activeFranchiseInfo && (
+                  <span className="text-xs text-ink-muted">
+                    {activeFranchiseInfo.seriesCount} series ·{' '}
+                    {activeFranchiseInfo.issueCount}{' '}
+                    {activeFranchiseInfo.issueCount === 1 ? 'issue' : 'issues'}
+                  </span>
+                )}
+              </div>
+
+              <h2 className="mt-1.5 text-lg font-semibold text-ink">
+                {activeFranchiseInfo?.name ?? activeFranchise}
+              </h2>
+
+              {editingFranchiseDesc ? (
+                <div className="mt-2.5 space-y-2">
+                  <textarea
+                    rows={3}
+                    value={franchiseDescDraft}
+                    onChange={(e) => setFranchiseDescDraft(e.target.value)}
+                    placeholder="Add a short franchise description…"
+                    className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-xs leading-relaxed text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none"
+                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingFranchiseDesc}
+                      onClick={() => void handleSaveFranchiseDescription()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-50"
+                    >
+                      {savingFranchiseDesc ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Save className="h-3.5 w-3.5" />
+                      )}
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingFranchiseDesc}
+                      onClick={() => {
+                        setEditingFranchiseDesc(false);
+                        setFranchiseDescDraft(activeFranchiseInfo?.description ?? '');
+                      }}
+                      className="rounded-lg border border-line bg-obsidian px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : activeFranchiseInfo?.description ? (
+                <p className="mt-1.5 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-ink-muted">
+                  {activeFranchiseInfo.description}
+                </p>
+              ) : (
+                <p className="mt-1.5 text-xs text-ink-subtle">
+                  Showing all series grouped under this franchise.
+                </p>
+              )}
+            </div>
+
+            {isAdmin && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCoverModalTarget({
+                      name: activeFranchiseInfo?.name ?? activeFranchise,
+                      customCoverUrl: activeFranchiseInfo?.customCoverUrl ?? null,
+                      coverIssueId: activeFranchiseInfo?.coverIssueId ?? null,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent/60 hover:bg-card-hover hover:text-ink"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  Change Cover
+                </button>
+                {!editingFranchiseDesc && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFranchiseDescDraft(activeFranchiseInfo?.description ?? '');
+                      setEditingFranchiseDesc(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent/60 hover:bg-card-hover hover:text-ink"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    {activeFranchiseInfo?.description ? 'Edit Description' : 'Add Description'}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -228,7 +460,7 @@ export function LibraryPage() {
           </h2>
           <p className="mt-1.5 max-w-md text-sm text-ink-muted">
             {hasFilters
-              ? 'Try clearing your search or switching the media-type filter.'
+              ? 'Try clearing your search, franchise filter, or switching the media-type filter.'
               : user?.role === 'ADMIN'
                 ? 'Add a comic, strip, or magazine folder in Admin Settings and click Scan Now to build your library.'
                 : 'Ask your administrator to add and scan a library folder.'}
@@ -267,51 +499,77 @@ export function LibraryPage() {
               const barWidth = isAllRead ? 100 : Math.max(pct, inProgCount > 0 ? 8 : 0);
 
               return (
-                <button
+                <div
                   key={`franchise-${item.name}`}
-                  type="button"
-                  onClick={() => updateParams({ franchise: item.name, view: 'franchise' })}
                   className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-card text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/40"
                 >
-                  <div className="relative aspect-[2/3] w-full overflow-hidden">
-                    <CoverImage issueId={item.coverIssueId} alt={item.name} />
-                    <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-accent/90 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent-fg uppercase shadow">
-                      <Layers className="h-2.5 w-2.5" />
-                      Franchise
-                    </span>
-                    {isAllRead ? (
-                      <span className="absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white sv-on-dark shadow">
-                        <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
-                        Read
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCoverModalTarget({
+                          name: item.name,
+                          customCoverUrl: item.customCoverUrl ?? null,
+                          coverIssueId: item.coverIssueId,
+                        });
+                      }}
+                      title={`Change cover for ${item.name}`}
+                      aria-label={`Change cover for ${item.name}`}
+                      className="sv-on-dark absolute top-2 right-2 z-10 rounded-lg bg-black/75 p-1.5 text-white/90 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus:opacity-100 hover:bg-accent hover:text-accent-fg"
+                    >
+                      <ImagePlus className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => updateParams({ franchise: item.name, view: 'franchise' })}
+                    className="flex flex-1 flex-col text-left"
+                  >
+                    <div className="relative aspect-[2/3] w-full overflow-hidden">
+                      <CoverImage
+                        issueId={item.coverIssueId}
+                        src={item.customCoverUrl ?? null}
+                        alt={item.name}
+                      />
+                      <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-accent/90 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent-fg uppercase shadow">
+                        <Layers className="h-2.5 w-2.5" />
+                        Franchise
                       </span>
-                    ) : hasProgress ? (
-                      <span className="absolute bottom-2.5 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg shadow">
-                        Reading
+                      {isAllRead ? (
+                        <span className="sv-on-dark absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                          <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
+                          Read
+                        </span>
+                      ) : hasProgress ? (
+                        <span className="absolute bottom-2.5 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg shadow">
+                          Reading
+                        </span>
+                      ) : null}
+                      <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-line backdrop-blur-sm">
+                        {item.seriesCount} series
                       </span>
-                    ) : null}
-                    <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-line backdrop-blur-sm">
-                      {item.seriesCount} series
-                    </span>
-                    {hasProgress && (
-                      <div className="absolute inset-x-0 bottom-0 h-1 bg-black/60">
-                        <div
-                          className={`h-full ${isAllRead ? 'bg-emerald-500' : 'bg-accent'}`}
-                          style={{ width: `${barWidth}%` }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col justify-between p-3">
-                    <h3 className="line-clamp-2 text-sm font-medium leading-snug text-ink group-hover:text-accent-hover">
-                      {item.name}
-                    </h3>
-                    <p className="mt-1.5 text-xs text-ink-subtle">
-                      {readCount > 0
-                        ? `${readCount}/${item.issueCount} read`
-                        : `${item.issueCount} ${item.issueCount === 1 ? 'issue' : 'issues'}`}
-                    </p>
-                  </div>
-                </button>
+                      {hasProgress && (
+                        <div className="absolute inset-x-0 bottom-0 h-1 bg-black/60">
+                          <div
+                            className={`h-full ${isAllRead ? 'bg-emerald-500' : 'bg-accent'}`}
+                            style={{ width: `${barWidth}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-1 flex-col justify-between p-3">
+                      <h3 className="line-clamp-2 text-sm font-medium leading-snug text-ink group-hover:text-accent-hover">
+                        {item.name}
+                      </h3>
+                      <p className="mt-1.5 text-xs text-ink-subtle">
+                        {readCount > 0
+                          ? `${readCount}/${item.issueCount} read`
+                          : `${item.issueCount} ${item.issueCount === 1 ? 'issue' : 'issues'}`}
+                      </p>
+                    </div>
+                  </button>
+                </div>
               );
             }
 
@@ -329,7 +587,11 @@ export function LibraryPage() {
                 className="group flex flex-col overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/40"
               >
                 <div className="relative aspect-[2/3] w-full overflow-hidden">
-                  <CoverImage issueId={item.coverIssueId} alt={item.title} />
+                  <CoverImage
+                    issueId={item.coverIssueId}
+                    src={item.customCoverUrl ?? null}
+                    alt={item.title}
+                  />
                   <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-2 py-0.5 text-[10px] font-medium tracking-wide text-ink-muted uppercase ring-1 ring-line backdrop-blur-sm">
                     {formatMediaTypeShort(item.mediaType)}
                   </span>
@@ -347,7 +609,7 @@ export function LibraryPage() {
                     </span>
                   )}
                   {isAllRead ? (
-                    <span className="absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white sv-on-dark shadow">
+                    <span className="sv-on-dark absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
                       <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
                       Read
                     </span>
@@ -390,6 +652,26 @@ export function LibraryPage() {
           })}
         </div>
       )}
+
+      {/* Admin Franchise Cover Upload Modal */}
+      <CoverUploadModal
+        open={Boolean(coverModalTarget)}
+        title={coverModalTarget?.name ?? ''}
+        subtitle="Franchise Cover"
+        currentCustomCoverUrl={coverModalTarget?.customCoverUrl ?? null}
+        fallbackIssueId={coverModalTarget?.coverIssueId ?? null}
+        onUpload={async (dataUrl) => {
+          if (!coverModalTarget) return;
+          await api.admin.catalog.uploadFranchiseCover(coverModalTarget.name, dataUrl);
+          setRefreshTick((t) => t + 1);
+        }}
+        onReset={async () => {
+          if (!coverModalTarget) return;
+          await api.admin.catalog.deleteFranchiseCover(coverModalTarget.name);
+          setRefreshTick((t) => t + 1);
+        }}
+        onClose={() => setCoverModalTarget(null)}
+      />
     </div>
   );
 }
