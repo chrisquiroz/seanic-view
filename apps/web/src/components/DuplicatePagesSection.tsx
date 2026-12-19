@@ -248,7 +248,7 @@ export function DuplicatePagesSection() {
               type="button"
               disabled={starting}
               onClick={() => void handleStartScan()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
             >
               {starting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -374,7 +374,7 @@ export function DuplicatePagesSection() {
                         title: `${cluster.sampleSeriesTitle} — ${cluster.sampleIssueTitle} (p.${cluster.samplePageIndex + 1})`,
                       })
                     }
-                    className="group relative aspect-[3/4] max-h-64 w-full overflow-hidden bg-black/40"
+                    className="group relative aspect-[3/4] max-h-64 w-full overflow-hidden bg-black/40 sv-on-dark"
                     title="Click to inspect full preview"
                   >
                     <img
@@ -438,7 +438,7 @@ export function DuplicatePagesSection() {
                         type="button"
                         disabled={isBusy || !draft.trim()}
                         onClick={() => void handleApproveCluster(cluster)}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-40"
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
                       >
                         {isBusy ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />

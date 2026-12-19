@@ -335,7 +335,7 @@ export function ReadingListDetailPage() {
             {list.resumeIssueId && (
               <Link
                 to={`/read/${encodeURIComponent(list.resumeIssueId)}?listId=${encodeURIComponent(list.id)}`}
-                className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+                className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
               >
                 <Play className="h-4 w-4 fill-current" />
                 {resumeLabel}
@@ -419,7 +419,7 @@ export function ReadingListDetailPage() {
                 type="button"
                 onClick={() => setFilter(mode)}
                 className={`rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-                  filter === mode ? 'bg-accent text-white' : 'text-ink-muted hover:text-ink'
+                  filter === mode ? 'bg-accent text-accent-fg' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 {label}
@@ -551,7 +551,7 @@ export function ReadingListDetailPage() {
                     <div className="flex shrink-0 items-center gap-1">
                       <Link
                         to={`/read/${encodeURIComponent(item.issue.id)}?listId=${encodeURIComponent(list.id)}`}
-                        className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                        className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
                       >
                         <BookOpen className="h-3.5 w-3.5" />
                         <span className="hidden sm:inline">Read</span>
@@ -782,7 +782,7 @@ export function ReadingListDetailPage() {
                     type="checkbox"
                     checked={editShared}
                     onChange={(e) => setEditShared(e.target.checked)}
-                    className="h-4 w-4 accent-[#6366F1]"
+                    className="h-4 w-4 accent-[var(--sv-accent)]"
                   />
                 </label>
               )}
@@ -797,7 +797,7 @@ export function ReadingListDetailPage() {
                 <button
                   type="submit"
                   disabled={savingEdit || !editName.trim()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
                 >
                   {savingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Save Changes

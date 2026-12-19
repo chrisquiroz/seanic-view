@@ -80,10 +80,10 @@ export function HomePage() {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="overflow-hidden rounded-xl border border-line bg-card">
-              <div className="aspect-[2/3] animate-pulse bg-[#181D28]" />
+              <div className="aspect-[2/3] animate-pulse bg-card-elevated" />
               <div className="space-y-2 p-3">
-                <div className="h-3.5 w-3/4 animate-pulse rounded bg-[#1E2433]" />
-                <div className="h-3 w-1/2 animate-pulse rounded bg-[#181D28]" />
+                <div className="h-3.5 w-3/4 animate-pulse rounded bg-card-hover" />
+                <div className="h-3 w-1/2 animate-pulse rounded bg-card-elevated" />
               </div>
             </div>
           ))}
@@ -133,7 +133,7 @@ export function HomePage() {
           {user?.role === 'ADMIN' && (
             <Link
               to="/admin"
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg hover:bg-accent-hover"
             >
               <Settings className="h-4 w-4" />
               Open Admin Settings
@@ -180,14 +180,16 @@ export function HomePage() {
                       <div className="relative aspect-[2/3] w-full overflow-hidden">
                         <CoverImage issueId={item.issue.id} alt={item.issue.title} />
                         <span
-                          className={`absolute top-2 left-2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase shadow ${
-                            item.kind === 'in_progress' ? 'bg-accent/90' : 'bg-emerald-600/90'
+                          className={`absolute top-2 left-2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase shadow ${
+                            item.kind === 'in_progress'
+                              ? 'bg-accent/90 text-accent-fg'
+                              : 'sv-on-dark bg-emerald-600/90 text-white'
                           }`}
                         >
                           {item.kind === 'in_progress' ? 'Resume' : 'Next Up'}
                         </span>
                         {num && (
-                          <span className="absolute top-2 right-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink ring-1 ring-white/10">
+                          <span className="absolute top-2 right-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink ring-1 ring-line">
                             {num}
                           </span>
                         )}
@@ -292,7 +294,7 @@ export function HomePage() {
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Link
                       to={`/read/${encodeURIComponent(surprisePick.issue.id)}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
                     >
                       <BookOpen className="h-3.5 w-3.5" />
                       Read Now
@@ -360,11 +362,11 @@ export function HomePage() {
                       <div className="relative aspect-[2/3] w-full overflow-hidden">
                         <CoverImage issueId={issue.id} alt={issue.title} />
                         {num && (
-                          <span className="absolute top-2 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                          <span className="absolute top-2 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg">
                             {num}
                           </span>
                         )}
-                        <span className="absolute top-2 right-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted uppercase ring-1 ring-white/10">
+                        <span className="absolute top-2 right-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted uppercase ring-1 ring-line">
                           {formatMediaTypeShort(series.mediaType)}
                         </span>
                       </div>
@@ -390,10 +392,10 @@ export function HomePage() {
                   >
                     <div className="relative aspect-[2/3] w-full overflow-hidden">
                       <CoverImage issueId={s.coverIssueId} alt={s.title} />
-                      <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted uppercase ring-1 ring-white/10">
+                      <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted uppercase ring-1 ring-line">
                         {formatMediaTypeShort(s.mediaType)}
                       </span>
-                      <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink ring-1 ring-white/10">
+                      <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink ring-1 ring-line">
                         {s.issueCount}
                       </span>
                     </div>

@@ -8,16 +8,27 @@ const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
 export interface SessionTokenPayload {
   sub: string;
   role: 'ADMIN' | 'MEMBER';
+  tv?: number;
+}
+
+export interface VerifiedSessionTokenPayload {
+  sub: string;
+  role: 'ADMIN' | 'MEMBER';
+  tv: number;
 }
 
 export function signSessionToken(payload: SessionTokenPayload): string {
-  return jwt.sign(payload, getJwtSecret(), {
-    algorithm: 'HS256',
-    expiresIn: SESSION_TTL_SECONDS,
-  });
+  return jwt.sign(
+    { sub: payload.sub, role: payload.role, tv: payload.tv ?? 1 },
+    getJwtSecret(),
+    {
+      algorithm: 'HS256',
+      expiresIn: SESSION_TTL_SECONDS,
+    }
+  );
 }
 
-export function verifySessionToken(token: string): SessionTokenPayload | null {
+export function verifySessionToken(token: string): VerifiedSessionTokenPayload | null {
   try {
     const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
     if (
@@ -26,7 +37,12 @@ export function verifySessionToken(token: string): SessionTokenPayload | null {
       typeof decoded.sub === 'string' &&
       (decoded.role === 'ADMIN' || decoded.role === 'MEMBER')
     ) {
-      return { sub: decoded.sub, role: decoded.role };
+      // Treat legacy JWTs issued before Phase 4 (without `tv`) as version 1
+      const tv =
+        typeof decoded.tv === 'number' && Number.isInteger(decoded.tv) && decoded.tv >= 1
+          ? decoded.tv
+          : 1;
+      return { sub: decoded.sub, role: decoded.role, tv };
     }
     return null;
   } catch {

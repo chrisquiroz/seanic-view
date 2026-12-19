@@ -230,7 +230,7 @@ export function ShelfEditorModal({ open, editing, onClose, onSaved }: ShelfEdito
                     type="button"
                     onClick={() => setTarget('SERIES')}
                     className={`rounded-md px-2 py-0.5 font-medium ${
-                      target === 'SERIES' ? 'bg-accent text-white' : 'text-ink-muted'
+                      target === 'SERIES' ? 'bg-accent text-accent-fg' : 'text-ink-muted'
                     }`}
                   >
                     Series
@@ -239,7 +239,7 @@ export function ShelfEditorModal({ open, editing, onClose, onSaved }: ShelfEdito
                     type="button"
                     onClick={() => setTarget('ISSUES')}
                     className={`rounded-md px-2 py-0.5 font-medium ${
-                      target === 'ISSUES' ? 'bg-accent text-white' : 'text-ink-muted'
+                      target === 'ISSUES' ? 'bg-accent text-accent-fg' : 'text-ink-muted'
                     }`}
                   >
                     Issues
@@ -349,7 +349,7 @@ export function ShelfEditorModal({ open, editing, onClose, onSaved }: ShelfEdito
                     type="checkbox"
                     checked={favoriteOnly}
                     onChange={(e) => setFavoriteOnly(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded accent-[#6366F1]"
+                    className="h-3.5 w-3.5 rounded accent-[var(--sv-accent)]"
                   />
                   Favorites only
                 </label>
@@ -359,7 +359,7 @@ export function ShelfEditorModal({ open, editing, onClose, onSaved }: ShelfEdito
                       type="checkbox"
                       checked={wantToReadOnly}
                       onChange={(e) => setWantToReadOnly(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded accent-[#6366F1]"
+                      className="h-3.5 w-3.5 rounded accent-[var(--sv-accent)]"
                     />
                     Want to Read only
                   </label>
@@ -379,7 +379,7 @@ export function ShelfEditorModal({ open, editing, onClose, onSaved }: ShelfEdito
             <button
               type="submit"
               disabled={saving || !name.trim()}
-              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-50"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               {editing ? 'Save Changes' : 'Create Shelf'}

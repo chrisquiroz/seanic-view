@@ -99,7 +99,7 @@ export function ReaderHud({
       {/* Top Bar */}
       <header
         onClick={(e) => e.stopPropagation()}
-        className={`fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-2 border-b border-line/80 bg-[#0D1017]/90 px-3 py-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur-xl transition-all duration-200 sm:px-4 ${
+        className={`fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-2 border-b border-line/80 bg-card-elevated/92 px-3 py-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur-xl transition-all duration-200 sm:px-4 ${
           visible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'
         }`}
       >
@@ -153,7 +153,7 @@ export function ReaderHud({
                 title={`${label} mode (${keyHint})`}
                 onClick={() => onModeChange(mode)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                  active ? 'bg-accent text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+                  active ? 'bg-accent text-accent-fg shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -204,7 +204,7 @@ export function ReaderHud({
       {/* Bottom Bar */}
       <footer
         onClick={(e) => e.stopPropagation()}
-        className={`fixed inset-x-0 bottom-0 z-30 flex items-center gap-2.5 border-t border-line/80 bg-[#0D1017]/90 px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-xl transition-all duration-200 sm:gap-3 sm:px-4 ${
+        className={`fixed inset-x-0 bottom-0 z-30 flex items-center gap-2.5 border-t border-line/80 bg-card-elevated/92 px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] backdrop-blur-xl transition-all duration-200 sm:gap-3 sm:px-4 ${
           visible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-full opacity-0'
         }`}
       >
@@ -258,7 +258,7 @@ export function ReaderHud({
             onTouchEnd={(e) => onScrubEnd(Number.parseInt(e.currentTarget.value, 10))}
             onKeyUp={(e) => onScrubEnd(Number.parseInt(e.currentTarget.value, 10))}
             aria-label="Jump to page"
-            className="relative z-10 h-1.5 w-full cursor-pointer accent-[#6366F1] disabled:opacity-40"
+            className="relative z-10 h-1.5 w-full cursor-pointer accent-[var(--sv-accent)] disabled:opacity-40"
           />
         </div>
 
@@ -267,7 +267,7 @@ export function ReaderHud({
           onClick={onNext}
           disabled={!canGoNext}
           aria-label="Next"
-          className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-accent px-2.5 text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-35"
+          className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-accent px-2.5 text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-35"
         >
           <ChevronRight className="h-4 w-4" />
         </button>

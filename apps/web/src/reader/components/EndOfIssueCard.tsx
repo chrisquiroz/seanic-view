@@ -80,7 +80,7 @@ export function EndOfIssueCard({
           {resolvedNextUrl && (
             <Link
               to={resolvedNextUrl}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
             >
               <span className="truncate">
                 {nextIssueLabel ? `Next: ${nextIssueLabel}` : 'Next Issue'}
@@ -94,7 +94,7 @@ export function EndOfIssueCard({
             className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${
               resolvedNextUrl
                 ? 'border border-line bg-obsidian text-ink hover:bg-card-hover'
-                : 'bg-accent text-white hover:bg-accent-hover'
+                : 'bg-accent text-accent-fg hover:bg-accent-hover'
             }`}
           >
             <ArrowLeft className="h-4 w-4" />

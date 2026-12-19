@@ -445,7 +445,7 @@ export function FitZoomViewport({
                     setFailedPages((prev) => ({ ...prev, [page.index]: false }));
                     setRetryNonce((n) => n + 1);
                   }}
-                  className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-hover"
+                  className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-fg hover:bg-accent-hover"
                 >
                   Retry
                 </button>

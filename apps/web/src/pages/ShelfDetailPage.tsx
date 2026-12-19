@@ -207,7 +207,7 @@ export function ShelfDetailPage({ quickKind }: { quickKind?: 'favorites' | 'want
                       onClick={() => void handleRemoveItem(entry.itemId!)}
                       title="Remove from shelf"
                       aria-label={`Remove ${s.title}`}
-                      className="absolute top-2 right-2 z-10 rounded-full bg-black/75 p-1 text-ink-muted opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-red-600 hover:text-white"
+                      className="absolute top-2 right-2 z-10 sv-on-dark rounded-full bg-black/75 p-1 text-white/85 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-red-600 hover:text-white"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -215,10 +215,10 @@ export function ShelfDetailPage({ quickKind }: { quickKind?: 'favorites' | 'want
                   <Link to={`/series/${encodeURIComponent(s.id)}`} className="flex flex-1 flex-col">
                     <div className="relative aspect-[2/3] w-full overflow-hidden">
                       <CoverImage issueId={s.coverIssueId} alt={s.title} />
-                      <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted uppercase ring-1 ring-white/10">
+                      <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted uppercase ring-1 ring-line">
                         {formatMediaTypeShort(s.mediaType)}
                       </span>
-                      <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink ring-1 ring-white/10">
+                      <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink ring-1 ring-line">
                         {s.issueCount}
                       </span>
                     </div>
@@ -248,7 +248,7 @@ export function ShelfDetailPage({ quickKind }: { quickKind?: 'favorites' | 'want
                     onClick={() => void handleRemoveItem(entry.itemId!)}
                     title="Remove from shelf"
                     aria-label={`Remove ${iss.title}`}
-                    className="absolute top-2 right-2 z-10 rounded-full bg-black/75 p-1 text-ink-muted opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-red-600 hover:text-white"
+                    className="absolute top-2 right-2 z-10 sv-on-dark rounded-full bg-black/75 p-1 text-white/85 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-red-600 hover:text-white"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -257,11 +257,11 @@ export function ShelfDetailPage({ quickKind }: { quickKind?: 'favorites' | 'want
                   <div className="relative aspect-[2/3] w-full overflow-hidden">
                     <CoverImage issueId={iss.id} alt={iss.title} />
                     {num && (
-                      <span className="absolute top-2 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      <span className="absolute top-2 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg">
                         {num}
                       </span>
                     )}
-                    <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] tabular-nums text-ink ring-1 ring-white/10">
+                    <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] tabular-nums text-ink ring-1 ring-line">
                       {iss.pageCount}p
                     </span>
                   </div>

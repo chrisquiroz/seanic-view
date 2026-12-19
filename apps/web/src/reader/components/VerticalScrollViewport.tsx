@@ -238,7 +238,7 @@ export function VerticalScrollViewport({
               {(nextIssueUrl ?? (nextIssueId ? `/read/${encodeURIComponent(nextIssueId)}` : null)) && (
                 <Link
                   to={nextIssueUrl ?? `/read/${encodeURIComponent(nextIssueId!)}`}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
                 >
                   <span className="max-w-[180px] truncate">
                     {nextIssueLabel ? `Next: ${nextIssueLabel}` : 'Next Issue'}

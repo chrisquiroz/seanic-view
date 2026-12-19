@@ -82,7 +82,7 @@ export function IssueInfoModal({
       onClick={onClose}
     >
       <aside
-        className="flex h-full w-full max-w-md flex-col border-l border-line bg-[#11151E] shadow-2xl"
+        className="flex h-full w-full max-w-md flex-col border-l border-line bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
@@ -108,7 +108,7 @@ export function IssueInfoModal({
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {num && (
-                    <span className="rounded bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="rounded bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg">
                       {num}
                     </span>
                   )}
@@ -137,7 +137,7 @@ export function IssueInfoModal({
                 <Link
                   to={`/read/${encodeURIComponent(issue.id)}`}
                   onClick={onClose}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
                 >
                   <BookOpen className="h-3.5 w-3.5" />
                   Read

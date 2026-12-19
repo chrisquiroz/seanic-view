@@ -1,4 +1,4 @@
-import { Bookmark, Home, Library, ListOrdered, LogOut, Settings, Shield } from 'lucide-react';
+import { Bookmark, Home, Library, ListOrdered, LogOut, Palette, Settings, Shield } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { BrandMark } from './BrandMark';
@@ -24,11 +24,20 @@ export function AppShell() {
   return (
     <div className="flex min-h-screen bg-obsidian text-ink">
       {/* Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-card/80 backdrop-blur-md md:flex">
-        <div className="flex h-16 items-center border-b border-line px-5">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-card/85 backdrop-blur-md md:flex">
+        <div className="sv-accent-strip w-full shrink-0" />
+        <div className="sv-themed-header flex h-16 items-center justify-between border-b border-line px-5">
           <NavLink to="/" className="focus:outline-none">
             <BrandMark />
           </NavLink>
+          {user?.themeId === 'tmnt' && (
+            <div className="sv-bandana-chips" aria-hidden="true" title="TMNT theme">
+              <span style={{ backgroundColor: '#3b82f6' }} />
+              <span style={{ backgroundColor: '#ef4444' }} />
+              <span style={{ backgroundColor: '#a855f7' }} />
+              <span style={{ backgroundColor: '#f97316' }} />
+            </div>
+          )}
         </div>
 
         <nav className="flex-1 space-y-1 p-3" aria-label="Primary navigation">
@@ -41,7 +50,7 @@ export function AppShell() {
                 [
                   'flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors',
                   isActive
-                    ? 'bg-accent-soft text-accent-hover ring-1 ring-inset ring-accent/25'
+                    ? 'bg-accent-soft text-accent-text ring-1 ring-inset ring-accent/30'
                     : 'text-ink-muted hover:bg-card-hover hover:text-ink',
                 ].join(' ')
               }
@@ -53,24 +62,38 @@ export function AppShell() {
         </nav>
 
         <div className="border-t border-line p-3">
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-obsidian/60 px-3 py-2.5 ring-1 ring-line">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p className="truncate text-sm font-medium text-ink">{user?.displayName}</p>
-                {isAdmin && (
-                  <span title="Administrator" className="text-accent">
-                    <Shield className="h-3.5 w-3.5" />
-                  </span>
-                )}
+          <div className="flex items-center gap-1 rounded-lg bg-obsidian/60 p-1 ring-1 ring-line">
+            <NavLink
+              to="/account"
+              title="Account, Stats & Themes"
+              className={({ isActive }) =>
+                [
+                  'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 transition-colors',
+                  isActive
+                    ? 'bg-accent-soft text-accent-text'
+                    : 'hover:bg-card-hover',
+                ].join(' ')
+              }
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <p className="truncate text-sm font-medium text-ink">{user?.displayName}</p>
+                  {isAdmin && (
+                    <span title="Administrator" className="text-accent-text">
+                      <Shield className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                </div>
+                <p className="truncate text-xs text-ink-subtle">@{user?.username} · Themes</p>
               </div>
-              <p className="truncate text-xs text-ink-subtle">@{user?.username}</p>
-            </div>
+              <Palette className="h-3.5 w-3.5 shrink-0 text-ink-subtle" />
+            </NavLink>
             <button
               type="button"
               onClick={() => void handleLogout()}
               title="Sign out"
               aria-label="Sign out"
-              className="rounded-md p-1.5 text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
+              className="shrink-0 rounded-md p-1.5 text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -81,19 +104,39 @@ export function AppShell() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-card/90 px-4 backdrop-blur-md md:hidden">
-          <NavLink to="/" className="focus:outline-none">
-            <BrandMark />
-          </NavLink>
-          <button
-            type="button"
-            onClick={() => void handleLogout()}
-            title="Sign out"
-            aria-label="Sign out"
-            className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
+        <header className="sticky top-0 z-20 flex flex-col border-b border-line bg-card/90 backdrop-blur-md md:hidden">
+          <div className="sv-accent-strip w-full" />
+          <div className="sv-themed-header flex h-14 items-center justify-between px-4">
+            <NavLink to="/" className="focus:outline-none">
+              <BrandMark />
+            </NavLink>
+            <div className="flex items-center gap-1">
+              <NavLink
+                to="/account"
+                title="Account & Themes"
+                aria-label="Account and Themes"
+                className={({ isActive }) =>
+                  [
+                    'rounded-lg p-2 transition-colors',
+                    isActive
+                      ? 'bg-accent-soft text-accent-text'
+                      : 'text-ink-muted hover:bg-card-hover hover:text-ink',
+                  ].join(' ')
+                }
+              >
+                <Palette className="h-4 w-4" />
+              </NavLink>
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                title="Sign out"
+                aria-label="Sign out"
+                className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 md:pb-8">
@@ -114,7 +157,7 @@ export function AppShell() {
             className={({ isActive }) =>
               [
                 'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors',
-                isActive ? 'text-accent-hover' : 'text-ink-muted',
+                isActive ? 'text-accent-text' : 'text-ink-muted',
               ].join(' ')
             }
           >

@@ -13,6 +13,8 @@ const INIT_STATEMENTS: string[] = [
     role TEXT NOT NULL CHECK (role IN ('ADMIN', 'MEMBER')),
     theme_id TEXT NOT NULL DEFAULT 'modern-dark',
     is_active INTEGER NOT NULL DEFAULT 1,
+    token_version INTEGER NOT NULL DEFAULT 1,
+    offline_downloads_count INTEGER NOT NULL DEFAULT 0,
     last_active_at INTEGER,
     created_at INTEGER NOT NULL
   )`,
@@ -300,4 +302,8 @@ export async function initializeDatabase(): Promise<void> {
 
   // Ensure is_blank exists if an earlier dev DB had page_hashes without it
   await ensureColumn('page_hashes', 'is_blank', 'INTEGER NOT NULL DEFAULT 0');
+
+  // Phase 4 user columns (session invalidation on password change/reset + Phase 5 offline counter)
+  await ensureColumn('users', 'token_version', 'INTEGER NOT NULL DEFAULT 1');
+  await ensureColumn('users', 'offline_downloads_count', 'INTEGER NOT NULL DEFAULT 0');
 }

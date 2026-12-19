@@ -221,7 +221,7 @@ export function MetadataSettingsSection() {
               type="button"
               disabled={!hasAnyProvider || starting}
               onClick={() => void handleStartMatch()}
-              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               Match Unmatched Comics
@@ -361,7 +361,7 @@ export function MetadataSettingsSection() {
               type="checkbox"
               checked={overwrite}
               onChange={(e) => setOverwrite(e.target.checked)}
-              className="h-3.5 w-3.5 rounded accent-[#6366F1]"
+              className="h-3.5 w-3.5 rounded accent-[var(--sv-accent)]"
             />
             Overwrite existing metadata (including ComicInfo.xml fields)
           </label>

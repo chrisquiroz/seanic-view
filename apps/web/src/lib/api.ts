@@ -1,4 +1,5 @@
 import type {
+  AdminUsersActivityResponse,
   AuthStatusResponse,
   Bookmark,
   BrowseResponse,
@@ -20,6 +21,7 @@ import type {
   MetadataProvider,
   MetadataSettingsResponse,
   PagePanelsResponse,
+  PersonalStatsResponse,
   QuickShelfSummary,
   ReaderPreferences,
   ReadingListDetailResponse,
@@ -36,9 +38,11 @@ import type {
   SmartShelfRules,
   SurpriseResponse,
   TestMetadataProviderResponse,
+  ThemeId,
   UpdateMetadataSettingsRequest,
   User,
   UserIssueMeta,
+  UserRole,
   UserSeriesMeta,
 } from '@seanic-view/shared';
 
@@ -104,6 +108,24 @@ export const api = {
     get: () => requestJson<HomeDashboardResponse>('/api/home'),
     surprise: (mediaType: MediaType) =>
       requestJson<SurpriseResponse>(`/api/home/surprise?mediaType=${encodeURIComponent(mediaType)}`),
+  },
+  account: {
+    updateTheme: (themeId: ThemeId) =>
+      requestJson<{ user: User }>('/api/me/theme', {
+        method: 'PUT',
+        body: JSON.stringify({ themeId }),
+      }),
+    updateProfile: (payload: { displayName: string }) =>
+      requestJson<{ user: User }>('/api/me/profile', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+    changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+      requestJson<{ ok: boolean }>('/api/me/password', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+    getStats: () => requestJson<PersonalStatsResponse>('/api/me/stats'),
   },
   userMeta: {
     getSeries: (seriesId: string) =>
@@ -281,6 +303,39 @@ export const api = {
       requestJson<{ ok: boolean }>(`/api/admin/invites/${encodeURIComponent(id)}`, {
         method: 'DELETE',
       }),
+    users: {
+      getActivity: () => requestJson<AdminUsersActivityResponse>('/api/admin/users/activity'),
+      create: (payload: {
+        username: string;
+        displayName: string;
+        password: string;
+        role: UserRole;
+      }) =>
+        requestJson<{ user: User }>('/api/admin/users', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }),
+      update: (
+        id: string,
+        payload: { displayName?: string; role?: UserRole; isActive?: boolean }
+      ) =>
+        requestJson<{ user: User }>(`/api/admin/users/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        }),
+      resetPassword: (id: string, newPassword: string) =>
+        requestJson<{ ok: boolean }>(
+          `/api/admin/users/${encodeURIComponent(id)}/reset-password`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ newPassword }),
+          }
+        ),
+      delete: (id: string) =>
+        requestJson<{ ok: boolean; id: string }>(`/api/admin/users/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        }),
+    },
     metadata: {
       getSettings: () => requestJson<MetadataSettingsResponse>('/api/admin/metadata/settings'),
       updateSettings: (payload: UpdateMetadataSettingsRequest) =>

@@ -789,7 +789,7 @@ export function ReaderPage() {
 
   if (loading) {
     return (
-      <div className={`flex h-screen items-center justify-center ${backdrop.bgClass} text-ink-muted`}>
+      <div className={`sv-reader-root flex h-screen items-center justify-center ${backdrop.bgClass} text-ink-muted`}>
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-6 w-6 animate-spin text-accent" />
           <p className="text-sm">Preparing reader…</p>
@@ -800,7 +800,7 @@ export function ReaderPage() {
 
   if (error || !manifest || !issueId) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-obsidian px-4 text-center">
+      <div className="sv-reader-root flex h-screen flex-col items-center justify-center gap-4 bg-obsidian px-4 text-center">
         <AlertCircle className="h-8 w-8 text-red-400" />
         <p className="text-sm text-red-300">{error ?? 'Issue not found'}</p>
         <Link
@@ -844,7 +844,7 @@ export function ReaderPage() {
 
   return (
     <div
-      className={`relative h-[100dvh] w-screen overflow-hidden ${backdrop.bgClass} text-ink transition-colors duration-200`}
+      className={`sv-reader-root relative h-[100dvh] w-screen overflow-hidden ${backdrop.bgClass} text-ink transition-colors duration-200`}
       onMouseMove={() => {
         if (hudVisible) pokeHud(false);
       }}
@@ -919,7 +919,7 @@ export function ReaderPage() {
 
       {/* Subtle Toast */}
       {toast && (
-        <div className="pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 rounded-full border border-line bg-[#11151E]/95 px-3.5 py-1.5 text-xs font-medium text-ink shadow-xl backdrop-blur-md">
+        <div className="pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 rounded-full border border-line bg-card-elevated/95 px-3.5 py-1.5 text-xs font-medium text-ink shadow-xl backdrop-blur-md">
           {toast}
         </div>
       )}

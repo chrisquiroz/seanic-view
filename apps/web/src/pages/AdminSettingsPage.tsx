@@ -13,6 +13,7 @@ import { DuplicatePagesSection } from '../components/DuplicatePagesSection';
 import { FolderBrowserModal } from '../components/FolderBrowserModal';
 import { MetadataSettingsSection } from '../components/MetadataSettingsSection';
 import { ScanProgressBanner } from '../components/ScanProgressBanner';
+import { UsersActivitySection } from '../components/UsersActivitySection';
 import { api, ApiError, formatMediaTypeLabel } from '../lib/api';
 
 const IDLE_SCAN: ScanStatus = {
@@ -251,7 +252,7 @@ export function AdminSettingsPage() {
               type="button"
               disabled={isScanning || startingScan || libraries.length === 0}
               onClick={() => void handleStartScan()}
-              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RefreshCw className={`h-4 w-4 ${isScanning || startingScan ? 'animate-spin' : ''}`} />
               {isScanning ? 'Scanning…' : 'Scan Now'}
@@ -332,6 +333,9 @@ export function AdminSettingsPage() {
       {/* Duplicate Credit-Page Detector */}
       <DuplicatePagesSection />
 
+      {/* Users & Activity Dashboard */}
+      <UsersActivitySection />
+
       {/* Invite Links */}
       <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
         <div className="flex items-start gap-3">
@@ -369,7 +373,7 @@ export function AdminSettingsPage() {
           <button
             type="submit"
             disabled={creatingInvite}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             {creatingInvite && <Loader2 className="h-4 w-4 animate-spin" />}
             Generate Link
@@ -392,7 +396,7 @@ export function AdminSettingsPage() {
               <button
                 type="button"
                 onClick={() => void handleCopyInvite()}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Copied' : 'Copy'}

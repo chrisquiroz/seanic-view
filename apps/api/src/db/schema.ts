@@ -6,8 +6,14 @@ export const users = sqliteTable('users', {
   displayName: text('display_name').notNull(),
   passwordHash: text('password_hash').notNull(),
   role: text('role', { enum: ['ADMIN', 'MEMBER'] }).notNull(),
-  themeId: text('theme_id', { enum: ['modern-dark'] }).notNull().default('modern-dark'),
+  themeId: text('theme_id', {
+    enum: ['modern-dark', 'tmnt', 'superman', 'spider-man', 'xmen-90s', 'sunday-funnies'],
+  })
+    .notNull()
+    .default('modern-dark'),
   isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  tokenVersion: integer('token_version').notNull().default(1),
+  offlineDownloadsCount: integer('offline_downloads_count').notNull().default(0),
   lastActiveAt: integer('last_active_at'),
   createdAt: integer('created_at').notNull(),
 });

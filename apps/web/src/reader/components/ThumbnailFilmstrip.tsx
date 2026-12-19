@@ -47,7 +47,7 @@ export function ThumbnailFilmstrip({
 
   return (
     <div
-      className="fixed inset-x-0 bottom-[68px] z-30 border-t border-line bg-[#10131C]/95 backdrop-blur-xl sm:bottom-[64px]"
+      className="fixed inset-x-0 bottom-[68px] z-30 border-t border-line bg-card-elevated/95 backdrop-blur-xl sm:bottom-[64px]"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between border-b border-line/70 px-4 py-2">

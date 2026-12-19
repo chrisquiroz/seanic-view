@@ -190,7 +190,7 @@ export function FolderBrowserModal({ open, onClose, onCreated }: FolderBrowserMo
             <button
               type="button"
               onClick={handleSelectCurrent}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-hover"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-fg transition-colors hover:bg-accent-hover"
             >
               <Check className="h-3.5 w-3.5" />
               Select This Folder
@@ -317,7 +317,7 @@ export function FolderBrowserModal({ open, onClose, onCreated }: FolderBrowserMo
             <button
               type="submit"
               disabled={saving || !selectedPath}
-              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Add Library

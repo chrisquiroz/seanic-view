@@ -346,7 +346,7 @@ export function SeriesDetailPage() {
             {resumeIssueId && (
               <Link
                 to={`/read/${encodeURIComponent(resumeIssueId)}`}
-                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
               >
                 <BookOpen className="h-4 w-4" />
                 {ctaLabel}
@@ -482,14 +482,14 @@ export function SeriesDetailPage() {
                   >
                     <CoverImage issueId={issue.id} alt={issue.title} />
                     {numLabel && (
-                      <span className="absolute top-2 left-2 rounded-md bg-accent/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white shadow">
+                      <span className="absolute top-2 left-2 rounded-md bg-accent/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-accent-fg shadow">
                         {numLabel}
                       </span>
                     )}
-                    <span className="absolute top-2 right-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-ink-muted uppercase ring-1 ring-white/10 backdrop-blur-sm">
+                    <span className="absolute top-2 right-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-ink-muted uppercase ring-1 ring-line backdrop-blur-sm">
                       {issue.fileExtension}
                     </span>
-                    <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] tabular-nums text-ink ring-1 ring-white/10 backdrop-blur-sm">
+                    <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] tabular-nums text-ink ring-1 ring-line backdrop-blur-sm">
                       {issue.pageCount}p
                     </span>
                     {(isRead || isReading) && (

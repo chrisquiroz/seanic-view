@@ -1,0 +1,379 @@
+/* ============================================================================
+ * Seanic View — Modular 6-Theme Token Definitions
+ * Adding a new theme: add one `[data-theme="<id>"]` block here and register
+ * its metadata in `apps/web/src/themes/registry.ts` (plus `ThemeIdSchema`).
+ * ========================================================================== */
+
+:root,
+[data-theme="modern-dark"] {
+  --sv-bg: #0b0d12;
+  --sv-surface: #141821;
+  --sv-surface-hover: #1b202c;
+  --sv-surface-elevated: #181d28;
+  --sv-border: #232938;
+  --sv-border-strong: #31394d;
+  --sv-text: #f3f4f6;
+  --sv-text-muted: #9ca3af;
+  --sv-text-subtle: #6b7280;
+  --sv-accent: #6366f1;
+  --sv-accent-hover: #818cf8;
+  --sv-accent-fg: #ffffff;
+  --sv-accent-text: #818cf8;
+  --sv-accent-soft: rgba(99, 102, 241, 0.14);
+  --sv-accent-secondary: #818cf8;
+  --sv-highlight: #818cf8;
+  --sv-danger: #ef4444;
+  --sv-success: #22c55e;
+  --sv-warning: #f59e0b;
+  --sv-strip-gradient: none;
+  --sv-strip-height: 0px;
+  --sv-card-border-width: 1px;
+  --sv-card-border-color: var(--sv-border);
+  --sv-card-shadow: none;
+}
+
+/* 2. TMNT — Sewer Ooze */
+[data-theme="tmnt"] {
+  --sv-bg: #0c120e;
+  --sv-surface: #131e17;
+  --sv-surface-hover: #1a2920;
+  --sv-surface-elevated: #17261d;
+  --sv-border: #213528;
+  --sv-border-strong: #2f4d3a;
+  --sv-text: #ecfdf5;
+  --sv-text-muted: #9cb8a6;
+  --sv-text-subtle: #6d8c78;
+  --sv-accent: #22c55e;
+  --sv-accent-hover: #39ff14;
+  --sv-accent-fg: #051b0b;
+  --sv-accent-text: #4ade80;
+  --sv-accent-soft: rgba(57, 255, 20, 0.13);
+  --sv-accent-secondary: #39ff14;
+  --sv-highlight: #39ff14;
+  --sv-danger: #ef4444;
+  --sv-success: #39ff14;
+  --sv-warning: #f97316;
+  --sv-chip-1: #3b82f6;
+  --sv-chip-2: #ef4444;
+  --sv-chip-3: #a855f7;
+  --sv-chip-4: #f97316;
+  --sv-strip-gradient: linear-gradient(
+    90deg,
+    #3b82f6 0 25%,
+    #ef4444 25% 50%,
+    #a855f7 50% 75%,
+    #f97316 75% 100%
+  );
+  --sv-strip-height: 3px;
+  --sv-card-border-width: 1px;
+  --sv-card-border-color: var(--sv-border);
+  --sv-card-shadow: none;
+}
+
+/* 3. Superman — Fortress Navy */
+[data-theme="superman"] {
+  --sv-bg: #0a1024;
+  --sv-surface: #121c3a;
+  --sv-surface-hover: #19264d;
+  --sv-surface-elevated: #17244a;
+  --sv-border: #223366;
+  --sv-border-strong: #324b94;
+  --sv-text: #f1f5f9;
+  --sv-text-muted: #a5b4d4;
+  --sv-text-subtle: #7589b5;
+  --sv-accent: #dc2626;
+  --sv-accent-hover: #ef4444;
+  --sv-accent-fg: #ffffff;
+  --sv-accent-text: #facc15;
+  --sv-accent-soft: rgba(37, 99, 235, 0.24);
+  --sv-accent-secondary: #2563eb;
+  --sv-highlight: #facc15;
+  --sv-danger: #ef4444;
+  --sv-success: #22c55e;
+  --sv-warning: #facc15;
+  --sv-strip-gradient: linear-gradient(90deg, #2563eb 0%, #dc2626 60%, #facc15 100%);
+  --sv-strip-height: 3px;
+  --sv-card-border-width: 1px;
+  --sv-card-border-color: var(--sv-border);
+  --sv-card-shadow: none;
+}
+
+/* 4. Spider-Man — Web-Slinger */
+[data-theme="spider-man"] {
+  --sv-bg: #0d0c10;
+  --sv-surface: #18141d;
+  --sv-surface-hover: #221c29;
+  --sv-surface-elevated: #201a27;
+  --sv-border: #2c2436;
+  --sv-border-strong: #433654;
+  --sv-text: #f5f3f7;
+  --sv-text-muted: #ada5b8;
+  --sv-text-subtle: #80778f;
+  --sv-accent: #e11d48;
+  --sv-accent-hover: #f43f5e;
+  --sv-accent-fg: #ffffff;
+  --sv-accent-text: #38bdf8;
+  --sv-accent-soft: rgba(225, 29, 72, 0.16);
+  --sv-accent-secondary: #38bdf8;
+  --sv-highlight: #38bdf8;
+  --sv-danger: #fb7185;
+  --sv-success: #22c55e;
+  --sv-warning: #f59e0b;
+  --sv-strip-gradient: linear-gradient(90deg, #e11d48 0%, #e11d48 65%, #38bdf8 100%);
+  --sv-strip-height: 3px;
+  --sv-card-border-width: 1px;
+  --sv-card-border-color: var(--sv-border);
+  --sv-card-shadow: none;
+}
+
+/* 5. X-Men '90s — Mutant Gold (bold comic-panel borders) */
+[data-theme="xmen-90s"] {
+  --sv-bg: #0b1633;
+  --sv-surface: #13234d;
+  --sv-surface-hover: #1b2f66;
+  --sv-surface-elevated: #192e63;
+  --sv-border: #284285;
+  --sv-border-strong: #facc15;
+  --sv-text: #f8fafc;
+  --sv-text-muted: #b3c3e3;
+  --sv-text-subtle: #7f95c2;
+  --sv-accent: #facc15;
+  --sv-accent-hover: #fde047;
+  --sv-accent-fg: #0b1633;
+  --sv-accent-text: #facc15;
+  --sv-accent-soft: rgba(250, 204, 21, 0.16);
+  --sv-accent-secondary: #dc2626;
+  --sv-highlight: #facc15;
+  --sv-danger: #ef4444;
+  --sv-success: #22c55e;
+  --sv-warning: #facc15;
+  --sv-strip-gradient: linear-gradient(90deg, #facc15 0 70%, #dc2626 70% 100%);
+  --sv-strip-height: 3px;
+  --sv-card-border-width: 2px;
+  --sv-card-border-color: #2f4e9e;
+  --sv-card-shadow: 3px 3px 0 0 rgba(3, 8, 22, 0.85);
+}
+
+/* 6. Sunday Funnies — Light Vintage Newsprint */
+[data-theme="sunday-funnies"] {
+  --sv-bg: #f6f1e3;
+  --sv-surface: #fffdf7;
+  --sv-surface-hover: #ebe2ce;
+  --sv-surface-elevated: #e5dcc8;
+  --sv-border: #c5b99e;
+  --sv-border-strong: #2a2724;
+  --sv-text: #1a1917;
+  --sv-text-muted: #4b463f;
+  --sv-text-subtle: #665f55;
+  --sv-accent: #c81e3a;
+  --sv-accent-hover: #a6142d;
+  --sv-accent-fg: #ffffff;
+  --sv-accent-text: #a6142d;
+  --sv-accent-soft: rgba(200, 30, 58, 0.11);
+  --sv-accent-secondary: #0284c7;
+  --sv-highlight: #d97706;
+  --sv-danger: #b91c1c;
+  --sv-success: #047857;
+  --sv-warning: #b45309;
+  --sv-strip-gradient: linear-gradient(
+    90deg,
+    #00a8e8 0 25%,
+    #e6007e 25% 50%,
+    #ffd500 50% 75%,
+    #1a1917 75% 100%
+  );
+  --sv-strip-height: 3px;
+  --sv-card-border-width: 2px;
+  --sv-card-border-color: #2a2724;
+  --sv-card-shadow: 3px 3px 0 0 #2a2724;
+}
+
+/* ============================================================================
+ * Theme Personality Accents (subtle CSS-only patterns & comic-panel borders)
+ * ========================================================================== */
+
+.sv-accent-strip {
+  height: var(--sv-strip-height, 0px);
+  background: var(--sv-strip-gradient, none);
+  pointer-events: none;
+}
+
+/* Subtle halftone / web-dot header texture for Spider-Man */
+[data-theme="spider-man"] .sv-themed-header {
+  background-image:
+    radial-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 1px),
+    radial-gradient(rgba(225, 29, 72, 0.08) 1px, transparent 1px);
+  background-size: 14px 14px;
+  background-position: 0 0, 7px 7px;
+}
+
+/* Subtle vintage CMYK halftone dot header texture for Sunday Funnies */
+[data-theme="sunday-funnies"] .sv-themed-header {
+  background-image: radial-gradient(rgba(42, 39, 36, 0.09) 1px, transparent 1px);
+  background-size: 10px 10px;
+}
+
+/* Subtle royal-blue radial glow in Superman sidebar/header */
+[data-theme="superman"] .sv-themed-header {
+  background-image: radial-gradient(circle at 0% 0%, rgba(37, 99, 235, 0.24), transparent 70%);
+}
+
+/* Subtle 4-bandana color accent cycling for TMNT tags */
+[data-theme="tmnt"] .sv-bandana-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+[data-theme="tmnt"] .sv-bandana-chips span {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+}
+
+/* Bold comic-panel card borders for X-Men '90s & Sunday Funnies (excluding reader chrome) */
+[data-theme="xmen-90s"] .rounded-2xl.border.bg-card,
+[data-theme="sunday-funnies"] .rounded-2xl.border.bg-card {
+  border-width: var(--sv-card-border-width);
+  border-color: var(--sv-card-border-color);
+  box-shadow: var(--sv-card-shadow);
+}
+
+[data-theme="xmen-90s"] .rounded-xl.border.bg-card,
+[data-theme="sunday-funnies"] .rounded-xl.border.bg-card {
+  border-width: 1.5px;
+  border-color: var(--sv-card-border-color);
+  box-shadow: 2px 2px 0 0 rgba(42, 39, 36, 0.35);
+}
+
+[data-theme="xmen-90s"] .rounded-xl.border.bg-card {
+  box-shadow: 2px 2px 0 0 rgba(3, 8, 22, 0.7);
+}
+
+[data-theme="sunday-funnies"] aside.border-r,
+[data-theme="sunday-funnies"] header.border-b,
+[data-theme="sunday-funnies"] nav.border-t {
+  border-color: #2a2724;
+}
+
+/* ============================================================================
+ * Light-Theme Semantic Status Contrast (Sunday Funnies & future light themes)
+ * Keeps dark-mode pastel status badges legible on warm light surfaces, while
+ * restoring bright colors inside `.sv-reader-root` and `.sv-on-dark` scrims.
+ * ========================================================================== */
+
+[data-theme-mode="light"] :where(.text-emerald-200, .text-emerald-300, .text-emerald-400) {
+  color: #047857;
+}
+[data-theme-mode="light"] :where(.text-red-200, .text-red-300, .text-red-400) {
+  color: #b91c1c;
+}
+[data-theme-mode="light"] :where(.text-amber-200, .text-amber-300, .text-amber-400) {
+  color: #92400e;
+}
+/* Keep filled star-rating icons crisp golden amber on cream instead of brown */
+[data-theme-mode="light"] .fill-amber-400 {
+  color: #d97706;
+  fill: #f59e0b;
+}
+[data-theme-mode="light"] :where(.text-rose-200, .text-rose-300, .text-rose-400) {
+  color: #be123c;
+}
+[data-theme-mode="light"] :where(.text-sky-200, .text-sky-300, .text-sky-400) {
+  color: #0369a1;
+}
+[data-theme-mode="light"] :where(.text-indigo-200, .text-indigo-300, .text-indigo-400) {
+  color: #3730a3;
+}
+[data-theme-mode="light"] :where(.text-green-200, .text-green-300, .text-green-400) {
+  color: #15803d;
+}
+
+/* Crisp warm-ink focus/border contrast on light backgrounds */
+[data-theme-mode="light"] .hover\:shadow-black\/40:hover {
+  box-shadow: 4px 4px 0 0 rgba(42, 39, 36, 0.85);
+}
+
+/* ============================================================================
+ * Dark-Room Flagship Reader Isolation & `.sv-on-dark` Cover Scrim Protection
+ * ========================================================================== */
+
+[data-theme-mode="light"] .sv-reader-root,
+.sv-reader-root[data-reader-dark="true"] {
+  --sv-bg: #0b0d12;
+  --sv-surface: #141821;
+  --sv-surface-hover: #1b202c;
+  --sv-surface-elevated: #11151e;
+  --sv-border: #232938;
+  --sv-border-strong: #31394d;
+  --sv-text: #f3f4f6;
+  --sv-text-muted: #9ca3af;
+  --sv-text-subtle: #6b7280;
+  --sv-accent: #e11d48;
+  --sv-accent-hover: #f43f5e;
+  --sv-accent-fg: #ffffff;
+  --sv-accent-text: #fb7185;
+  --sv-accent-soft: rgba(225, 29, 72, 0.18);
+  color-scheme: dark;
+}
+
+.sv-reader-root .rounded-2xl.border.bg-card,
+.sv-reader-root .rounded-xl.border.bg-card {
+  border-width: 1px;
+  border-color: var(--sv-border);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.sv-reader-root header.border-b,
+.sv-reader-root footer.border-t,
+.sv-reader-root aside.border-l {
+  border-color: var(--sv-border);
+}
+
+/* Protect dark `bg-black/...` cover overlays & reader chrome from light-mode darkening */
+[data-theme-mode="light"] .sv-on-dark {
+  --sv-bg: #0b0d12;
+  --sv-surface: #141821;
+  --sv-text: #f3f4f6;
+  --sv-text-muted: #d1d5db;
+  --sv-text-subtle: #9ca3af;
+  --sv-border: rgba(255, 255, 255, 0.18);
+  --sv-accent-hover: #fb7185;
+  color-scheme: dark;
+}
+
+[data-theme-mode="light"] :is(.sv-reader-root, .sv-on-dark) :where(.text-emerald-200, .text-emerald-300),
+[data-theme-mode="light"] .sv-on-dark.text-emerald-200,
+[data-theme-mode="light"] .sv-on-dark.text-emerald-300 {
+  color: #6ee7b7;
+}
+[data-theme-mode="light"] :is(.sv-reader-root, .sv-on-dark) .text-emerald-400,
+[data-theme-mode="light"] .sv-on-dark.text-emerald-400 {
+  color: #34d399;
+}
+[data-theme-mode="light"] :is(.sv-reader-root, .sv-on-dark) :where(.text-red-200, .text-red-300),
+[data-theme-mode="light"] .sv-on-dark.text-red-200,
+[data-theme-mode="light"] .sv-on-dark.text-red-300 {
+  color: #fca5a5;
+}
+[data-theme-mode="light"] :is(.sv-reader-root, .sv-on-dark) .text-red-400,
+[data-theme-mode="light"] .sv-on-dark.text-red-400 {
+  color: #f87171;
+}
+[data-theme-mode="light"] :is(.sv-reader-root, .sv-on-dark) :where(.text-amber-200, .text-amber-300),
+[data-theme-mode="light"] .sv-on-dark.text-amber-200,
+[data-theme-mode="light"] .sv-on-dark.text-amber-300 {
+  color: #fcd34d;
+}
+[data-theme-mode="light"] :is(.sv-reader-root, .sv-on-dark) .text-amber-400,
+[data-theme-mode="light"] .sv-on-dark.text-amber-400 {
+  color: #fbbf24;
+}
+[data-theme-mode="light"] :is(.sv-reader-root, .sv-on-dark) :where(.text-rose-200, .text-rose-300, .text-rose-400),
+[data-theme-mode="light"] .sv-on-dark.text-rose-300 {
+  color: #fda4af;
+}
+[data-theme-mode="light"] :is(.sv-reader-root, .sv-on-dark) :where(.text-sky-200, .text-sky-300, .text-sky-400),
+[data-theme-mode="light"] .sv-on-dark.text-sky-300 {
+  color: #7dd3fc;
+}

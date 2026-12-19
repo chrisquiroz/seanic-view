@@ -47,6 +47,22 @@ export function touchLastActive(userId: string): void {
     });
 }
 
+export function clearLastActiveCache(userId: string): void {
+  lastActiveCache.delete(userId);
+}
+
+export async function recordLastActiveNow(userId: string): Promise<number> {
+  const now = Date.now();
+  lastActiveCache.set(userId, now);
+  try {
+    await db.update(users).set({ lastActiveAt: now }).where(eq(users.id, userId));
+  } catch (err) {
+    lastActiveCache.delete(userId);
+    console.warn('[auth] Failed to record lastActiveAt:', err);
+  }
+  return now;
+}
+
 export async function loadRequestUser(req: Request): Promise<User | null> {
   const cookies = req.cookies as Record<string, unknown> | undefined;
   const rawToken = cookies?.[SESSION_COOKIE_NAME];
@@ -60,7 +76,7 @@ export async function loadRequestUser(req: Request): Promise<User | null> {
   }
 
   const [row] = await db.select().from(users).where(eq(users.id, payload.sub)).limit(1);
-  if (!row || !row.isActive) {
+  if (!row || !row.isActive || payload.tv !== row.tokenVersion) {
     return null;
   }
 

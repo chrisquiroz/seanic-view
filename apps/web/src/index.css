@@ -1,23 +1,5 @@
 @import "tailwindcss";
-
-:root,
-[data-theme="modern-dark"] {
-  --sv-bg: #0b0d12;
-  --sv-surface: #141821;
-  --sv-surface-hover: #1b202c;
-  --sv-surface-elevated: #181d28;
-  --sv-border: #232938;
-  --sv-border-strong: #31394d;
-  --sv-text: #f3f4f6;
-  --sv-text-muted: #9ca3af;
-  --sv-text-subtle: #6b7280;
-  --sv-accent: #6366f1;
-  --sv-accent-hover: #818cf8;
-  --sv-accent-soft: rgba(99, 102, 241, 0.14);
-  --sv-danger: #ef4444;
-  --sv-success: #22c55e;
-  --sv-warning: #f59e0b;
-}
+@import "./themes/themes.css";
 
 @theme inline {
   --color-obsidian: var(--sv-bg);
@@ -31,7 +13,11 @@
   --color-ink-subtle: var(--sv-text-subtle);
   --color-accent: var(--sv-accent);
   --color-accent-hover: var(--sv-accent-hover);
+  --color-accent-fg: var(--sv-accent-fg);
+  --color-accent-text: var(--sv-accent-text);
   --color-accent-soft: var(--sv-accent-soft);
+  --color-accent-secondary: var(--sv-accent-secondary);
+  --color-highlight: var(--sv-highlight);
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
@@ -44,10 +30,10 @@ body,
   font-family: var(--font-sans);
 }
 
-/* Subtle dark scrollbars */
+/* Theme-aware scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #232938 transparent;
+  scrollbar-color: var(--sv-border) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -60,10 +46,10 @@ body,
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: #232938;
+  background-color: var(--sv-border);
   border-radius: 9999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: #31394d;
+  background-color: var(--sv-border-strong);
 }

@@ -6,6 +6,7 @@ import { clearSessionCookie, setSessionCookie, signSessionToken } from '../auth/
 import {
   createRateLimiter,
   loadRequestUser,
+  recordLastActiveNow,
   requireAuth,
   toPublicUser,
   touchLastActive,
@@ -77,7 +78,7 @@ authRouter.post('/setup', authRateLimit, async (req, res) => {
     return inserted;
   });
 
-  const token = signSessionToken({ sub: created.id, role: created.role });
+  const token = signSessionToken({ sub: created.id, role: created.role, tv: created.tokenVersion });
   setSessionCookie(req, res, token);
   touchLastActive(created.id);
   res.status(201).json({ user: toPublicUser(created) });
@@ -100,10 +101,10 @@ authRouter.post('/login', authRateLimit, async (req, res) => {
     throw new HttpError(403, 'This account has been deactivated');
   }
 
-  const token = signSessionToken({ sub: userRow.id, role: userRow.role });
+  const token = signSessionToken({ sub: userRow.id, role: userRow.role, tv: userRow.tokenVersion });
   setSessionCookie(req, res, token);
-  touchLastActive(userRow.id);
-  res.json({ user: toPublicUser(userRow) });
+  const now = await recordLastActiveNow(userRow.id);
+  res.json({ user: toPublicUser({ ...userRow, lastActiveAt: now }) });
 });
 
 authRouter.post('/logout', (req, res) => {
@@ -226,7 +227,7 @@ authRouter.post('/register', authRateLimit, async (req, res) => {
     return insertedUser;
   });
 
-  const sessionToken = signSessionToken({ sub: created.id, role: created.role });
+  const sessionToken = signSessionToken({ sub: created.id, role: created.role, tv: created.tokenVersion });
   setSessionCookie(req, res, sessionToken);
   touchLastActive(created.id);
   res.status(201).json({ user: toPublicUser(created) });

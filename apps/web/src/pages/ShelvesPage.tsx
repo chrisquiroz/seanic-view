@@ -17,7 +17,7 @@ function MosaicCover({
 }) {
   if (coverIssueIds.length === 0) {
     return (
-      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#191F2E] to-[#0F131C] text-ink-subtle">
+      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-card-elevated to-obsidian text-ink-subtle">
         {fallbackIcon ?? <Bookmark className="h-7 w-7 opacity-60" strokeWidth={1.5} />}
         <span className="text-xs font-medium text-ink-muted">{fallbackLabel}</span>
       </div>
@@ -39,7 +39,7 @@ function MosaicCover({
             <CoverImage issueId={id} alt={fallbackLabel} />
           </div>
         ) : (
-          <div key={`empty-${idx}`} className="bg-[#121620]" />
+          <div key={`empty-${idx}`} className="bg-card-hover" />
         )
       )}
     </div>
@@ -89,7 +89,7 @@ export function ShelvesPage() {
         <button
           type="button"
           onClick={() => setEditorOpen(true)}
-          className="inline-flex items-center gap-2 self-start rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover sm:self-auto"
+          className="inline-flex items-center gap-2 self-start rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover sm:self-auto"
         >
           <Plus className="h-4 w-4" />
           New Shelf
@@ -170,7 +170,7 @@ export function ShelvesPage() {
                 <button
                   type="button"
                   onClick={() => setEditorOpen(true)}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Create your first shelf
@@ -197,8 +197,8 @@ export function ShelvesPage() {
                       <span
                         className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase shadow ${
                           shelf.type === 'SMART'
-                            ? 'bg-accent/90 text-white'
-                            : 'bg-obsidian/85 text-ink-muted ring-1 ring-white/10'
+                            ? 'bg-accent/90 text-accent-fg'
+                            : 'bg-obsidian/85 text-ink-muted ring-1 ring-line'
                         }`}
                       >
                         {shelf.type === 'SMART' && <Sparkles className="h-2.5 w-2.5" />}

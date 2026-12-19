@@ -213,7 +213,7 @@ export function ImportCblModal({ open, isAdmin, onClose, onImported }: ImportCbl
                 type="checkbox"
                 checked={isSharedWithAll}
                 onChange={(e) => setIsSharedWithAll(e.target.checked)}
-                className="h-4 w-4 accent-[#6366F1]"
+                className="h-4 w-4 accent-[var(--sv-accent)]"
               />
             </label>
           )}
@@ -236,7 +236,7 @@ export function ImportCblModal({ open, isAdmin, onClose, onImported }: ImportCbl
             <button
               type="submit"
               disabled={submitting || !xmlContent}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Import & Match

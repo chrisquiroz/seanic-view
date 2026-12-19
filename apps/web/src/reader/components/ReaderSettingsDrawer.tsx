@@ -89,7 +89,7 @@ export function ReaderSettingsDrawer({
       aria-label="Reader settings"
     >
       <aside
-        className="flex h-full w-full max-w-[340px] flex-col border-l border-line bg-[#11151E] shadow-2xl"
+        className="flex h-full w-full max-w-[340px] flex-col border-l border-line bg-card-elevated shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3.5">
@@ -124,7 +124,7 @@ export function ReaderSettingsDrawer({
                       onClick={() => onUpdate({ fitMode: opt.value })}
                       className={`rounded-lg py-1.5 text-[11px] font-medium transition-colors ${
                         prefs.fitMode === opt.value
-                          ? 'bg-accent text-white'
+                          ? 'bg-accent text-accent-fg'
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >
@@ -144,7 +144,7 @@ export function ReaderSettingsDrawer({
                       onClick={() => onUpdate({ spreadMode: opt.value })}
                       className={`rounded-lg py-1.5 text-[11px] font-medium transition-colors ${
                         prefs.spreadMode === opt.value
-                          ? 'bg-accent text-white'
+                          ? 'bg-accent text-accent-fg'
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >
@@ -396,7 +396,7 @@ function SliderRow({
         step={0.02}
         value={value}
         onChange={(e) => onChange(Number.parseFloat(e.target.value))}
-        className="h-1.5 w-full cursor-pointer accent-[#6366F1]"
+        className="h-1.5 w-full cursor-pointer accent-[var(--sv-accent)]"
       />
     </div>
   );

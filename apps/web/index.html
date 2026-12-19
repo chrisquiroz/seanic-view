@@ -1,12 +1,36 @@
 <!doctype html>
-<html lang="en" data-theme="modern-dark" class="dark">
+<html lang="en" data-theme="modern-dark" data-theme-mode="dark" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0B0D12" />
+    <meta name="theme-color" content="#0b0d12" />
     <title>Seanic View</title>
+    <script>
+      (function () {
+        try {
+          var meta = {
+            'modern-dark': ['#0b0d12', false],
+            'tmnt': ['#0c120e', false],
+            'superman': ['#0a1024', false],
+            'spider-man': ['#0d0c10', false],
+            'xmen-90s': ['#0b1633', false],
+            'sunday-funnies': ['#f6f1e3', true]
+          };
+          var saved = localStorage.getItem('seanic-view-theme');
+          var id = saved && Object.prototype.hasOwnProperty.call(meta, saved) ? saved : 'modern-dark';
+          var info = meta[id];
+          var el = document.documentElement;
+          el.setAttribute('data-theme', id);
+          el.setAttribute('data-theme-mode', info[1] ? 'light' : 'dark');
+          el.classList.toggle('dark', !info[1]);
+          el.style.colorScheme = info[1] ? 'light' : 'dark';
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', info[0]);
+        } catch (_) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#0B0D12] text-[#F3F4F6] antialiased selection:bg-[#6366F1]/30 selection:text-[#F3F4F6]">
+  <body class="bg-obsidian text-ink antialiased selection:bg-accent-soft selection:text-ink">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

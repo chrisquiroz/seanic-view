@@ -10,6 +10,7 @@ import { requireAuth } from '../auth/middleware.js';
 import { db } from '../db/index.js';
 import { toBookmarkDto, toProgressDto } from '../db/mappers.js';
 import { bookmarks, issues, readingProgress, userReadingActivity } from '../db/schema.js';
+import { getServerLocalDate } from '../utils/dates.js';
 import { formatZodError, getParam, HttpError } from '../utils/http.js';
 
 export const issueProgressRouter = Router();
@@ -17,14 +18,6 @@ export const bookmarksRouter = Router();
 
 issueProgressRouter.use(requireAuth);
 bookmarksRouter.use(requireAuth);
-
-function getServerLocalDate(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
 
 async function recordReadingActivity(params: {
   userId: string;

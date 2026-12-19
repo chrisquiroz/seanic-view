@@ -153,7 +153,7 @@ export function LibraryPage() {
                 className={[
                   'rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors',
                   active
-                    ? 'bg-accent text-white shadow-sm'
+                    ? 'bg-accent text-accent-fg shadow-sm'
                     : 'border border-line bg-card text-ink-muted hover:border-line-strong hover:text-ink',
                 ].join(' ')}
               >
@@ -212,10 +212,10 @@ export function LibraryPage() {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {Array.from({ length: 12 }).map((_, idx) => (
             <div key={idx} className="overflow-hidden rounded-xl border border-line bg-card">
-              <div className="aspect-[2/3] animate-pulse bg-[#181D28]" />
+              <div className="aspect-[2/3] animate-pulse bg-card-elevated" />
               <div className="space-y-2 p-3">
-                <div className="h-3.5 w-4/5 animate-pulse rounded bg-[#1E2433]" />
-                <div className="h-3 w-1/2 animate-pulse rounded bg-[#181D28]" />
+                <div className="h-3.5 w-4/5 animate-pulse rounded bg-card-hover" />
+                <div className="h-3 w-1/2 animate-pulse rounded bg-card-elevated" />
               </div>
             </div>
           ))}
@@ -248,7 +248,7 @@ export function LibraryPage() {
           ) : user?.role === 'ADMIN' ? (
             <Link
               to="/admin"
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover"
             >
               <Settings className="h-4 w-4" />
               Open Admin Settings
@@ -275,21 +275,21 @@ export function LibraryPage() {
                 >
                   <div className="relative aspect-[2/3] w-full overflow-hidden">
                     <CoverImage issueId={item.coverIssueId} alt={item.name} />
-                    <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-accent/90 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase shadow">
+                    <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-accent/90 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent-fg uppercase shadow">
                       <Layers className="h-2.5 w-2.5" />
                       Franchise
                     </span>
                     {isAllRead ? (
-                      <span className="absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                      <span className="absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white sv-on-dark shadow">
                         <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
                         Read
                       </span>
                     ) : hasProgress ? (
-                      <span className="absolute bottom-2.5 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                      <span className="absolute bottom-2.5 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg shadow">
                         Reading
                       </span>
                     ) : null}
-                    <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-white/10 backdrop-blur-sm">
+                    <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-line backdrop-blur-sm">
                       {item.seriesCount} series
                     </span>
                     {hasProgress && (
@@ -330,11 +330,11 @@ export function LibraryPage() {
               >
                 <div className="relative aspect-[2/3] w-full overflow-hidden">
                   <CoverImage issueId={item.coverIssueId} alt={item.title} />
-                  <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-2 py-0.5 text-[10px] font-medium tracking-wide text-ink-muted uppercase ring-1 ring-white/10 backdrop-blur-sm">
+                  <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-2 py-0.5 text-[10px] font-medium tracking-wide text-ink-muted uppercase ring-1 ring-line backdrop-blur-sm">
                     {formatMediaTypeShort(item.mediaType)}
                   </span>
                   {(item.userMeta?.isFavorite || item.userMeta?.rating) && (
-                    <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold text-ink ring-1 ring-white/10 backdrop-blur-sm">
+                    <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold text-ink ring-1 ring-line backdrop-blur-sm">
                       {item.userMeta.isFavorite && (
                         <Heart className="h-2.5 w-2.5 fill-rose-400 text-rose-400" />
                       )}
@@ -347,16 +347,16 @@ export function LibraryPage() {
                     </span>
                   )}
                   {isAllRead ? (
-                    <span className="absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                    <span className="absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white sv-on-dark shadow">
                       <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
                       Read
                     </span>
                   ) : hasProgress ? (
-                    <span className="absolute bottom-2.5 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                    <span className="absolute bottom-2.5 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg shadow">
                       Reading
                     </span>
                   ) : null}
-                  <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-white/10 backdrop-blur-sm">
+                  <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-line backdrop-blur-sm">
                     {item.issueCount}
                   </span>
                   {hasProgress && (

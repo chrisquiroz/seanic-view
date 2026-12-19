@@ -1,6 +1,15 @@
 import { z } from 'zod';
 
-export const ThemeIdSchema = z.enum(['modern-dark']);
+export const THEME_IDS = [
+  'modern-dark',
+  'tmnt',
+  'superman',
+  'spider-man',
+  'xmen-90s',
+  'sunday-funnies',
+] as const;
+
+export const ThemeIdSchema = z.enum(THEME_IDS);
 export type ThemeId = z.infer<typeof ThemeIdSchema>;
 
 export const UserRoleSchema = z.enum(['ADMIN', 'MEMBER']);
@@ -888,3 +897,86 @@ export const DismissDuplicateHashesRequestSchema = z.object({
     .max(500),
 });
 export type DismissDuplicateHashesRequest = z.infer<typeof DismissDuplicateHashesRequestSchema>;
+
+// --- Phase 4: Themes, Account, Personal Stats & Admin User Activity ---
+
+export const UpdateThemeRequestSchema = z.object({
+  themeId: ThemeIdSchema,
+});
+export type UpdateThemeRequest = z.infer<typeof UpdateThemeRequestSchema>;
+
+export const UpdateProfileRequestSchema = z.object({
+  displayName: DisplayNameField,
+});
+export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
+
+export const ChangePasswordRequestSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required').max(200),
+  newPassword: PasswordField,
+});
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+
+export const PersonalStatsResponseSchema = z.object({
+  totalIssuesCompleted: z.number().int().nonnegative(),
+  pagesReadLast7Days: z.number().int().nonnegative(),
+  pagesReadLast30Days: z.number().int().nonnegative(),
+  totalFavorites: z.number().int().nonnegative(),
+  activeReadingListsCount: z.number().int().nonnegative(),
+});
+export type PersonalStatsResponse = z.infer<typeof PersonalStatsResponseSchema>;
+
+export const AdminUserActivityItemSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  displayName: z.string(),
+  role: UserRoleSchema,
+  themeId: ThemeIdSchema,
+  isActive: z.boolean(),
+  createdAt: z.number().int(),
+  lastActiveAt: z.number().int().nullable(),
+  totalIssuesRead: z.number().int().nonnegative(),
+  inProgressIssuesCount: z.number().int().nonnegative(),
+  pagesReadLast7Days: z.number().int().nonnegative(),
+  pagesReadLast30Days: z.number().int().nonnegative(),
+  offlineDownloadsCount: z.number().int().nonnegative(),
+});
+export type AdminUserActivityItem = z.infer<typeof AdminUserActivityItemSchema>;
+
+export const AdminActivitySummarySchema = z.object({
+  activeUsersLast7Days: z.number().int().nonnegative(),
+  totalPagesReadLast7Days: z.number().int().nonnegative(),
+  totalIssuesCompleted: z.number().int().nonnegative(),
+  totalUsers: z.number().int().nonnegative(),
+});
+export type AdminActivitySummary = z.infer<typeof AdminActivitySummarySchema>;
+
+export const AdminUsersActivityResponseSchema = z.object({
+  summary: AdminActivitySummarySchema,
+  users: z.array(AdminUserActivityItemSchema),
+});
+export type AdminUsersActivityResponse = z.infer<typeof AdminUsersActivityResponseSchema>;
+
+export const AdminCreateUserRequestSchema = z.object({
+  username: UsernameField,
+  displayName: DisplayNameField,
+  password: PasswordField,
+  role: UserRoleSchema.default('MEMBER'),
+});
+export type AdminCreateUserRequest = z.infer<typeof AdminCreateUserRequestSchema>;
+
+export const AdminUpdateUserRequestSchema = z
+  .object({
+    displayName: DisplayNameField.optional(),
+    role: UserRoleSchema.optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (v) => v.displayName !== undefined || v.role !== undefined || v.isActive !== undefined,
+    { message: 'Provide at least one field to update' }
+  );
+export type AdminUpdateUserRequest = z.infer<typeof AdminUpdateUserRequestSchema>;
+
+export const AdminResetPasswordRequestSchema = z.object({
+  newPassword: PasswordField,
+});
+export type AdminResetPasswordRequest = z.infer<typeof AdminResetPasswordRequestSchema>;

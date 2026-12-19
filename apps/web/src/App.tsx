@@ -1,6 +1,7 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { useAuth } from './context/AuthContext';
+import { AccountPage } from './pages/AccountPage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
@@ -79,6 +80,7 @@ export function App() {
           <Route path="/reading-lists" element={<ReadingListsPage />} />
           <Route path="/reading-lists/:id" element={<ReadingListDetailPage />} />
           <Route path="/series/:id" element={<SeriesDetailPage />} />
+          <Route path="/account" element={<AccountPage />} />
           <Route path="/admin" element={<RequireAdminRoute />} />
         </Route>
         <Route path="/read/:issueId" element={<ReaderPage />} />

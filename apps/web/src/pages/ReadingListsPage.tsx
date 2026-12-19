@@ -19,7 +19,7 @@ import { api, ApiError } from '../lib/api';
 function ListMosaicCover({ coverIssueIds, name }: { coverIssueIds: string[]; name: string }) {
   if (coverIssueIds.length === 0) {
     return (
-      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#191F2E] to-[#0F131C] text-ink-subtle">
+      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-card-elevated to-obsidian text-ink-subtle">
         <ListOrdered className="h-7 w-7 opacity-60" strokeWidth={1.5} />
         <span className="max-w-[80%] truncate text-xs font-medium text-ink-muted">{name}</span>
       </div>
@@ -41,7 +41,7 @@ function ListMosaicCover({ coverIssueIds, name }: { coverIssueIds: string[]; nam
             <CoverImage issueId={id} alt={name} />
           </div>
         ) : (
-          <div key={`empty-${idx}`} className="bg-[#121620]" />
+          <div key={`empty-${idx}`} className="bg-card-hover" />
         )
       )}
     </div>
@@ -134,7 +134,7 @@ export function ReadingListsPage() {
               setCreateError(null);
               setCreateOpen(true);
             }}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+            className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
           >
             <Plus className="h-4 w-4" />
             New List
@@ -166,7 +166,7 @@ export function ReadingListsPage() {
             <button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
+              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover"
             >
               <Upload className="h-4 w-4" />
               Import .cbl
@@ -328,7 +328,7 @@ export function ReadingListsPage() {
                     type="checkbox"
                     checked={newShared}
                     onChange={(e) => setNewShared(e.target.checked)}
-                    className="h-4 w-4 accent-[#6366F1]"
+                    className="h-4 w-4 accent-[var(--sv-accent)]"
                   />
                 </label>
               )}
@@ -348,7 +348,7 @@ export function ReadingListsPage() {
                 <button
                   type="submit"
                   disabled={creating || !newName.trim()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
                 >
                   {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Create List
