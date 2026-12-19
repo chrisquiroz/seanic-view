@@ -2,12 +2,15 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { useAuth } from './context/AuthContext';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
+import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { LoginPage } from './pages/LoginPage';
 import { ReaderPage } from './pages/ReaderPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SeriesDetailPage } from './pages/SeriesDetailPage';
 import { SetupPage } from './pages/SetupPage';
+import { ShelfDetailPage } from './pages/ShelfDetailPage';
+import { ShelvesPage } from './pages/ShelvesPage';
 
 function LoadingScreen() {
   return (
@@ -65,7 +68,12 @@ export function App() {
 
       <Route element={<RequireAuthLayout />}>
         <Route element={<AppShell />}>
-          <Route path="/" element={<LibraryPage />} />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/library" element={<LibraryPage />} />
+          <Route path="/shelves" element={<ShelvesPage />} />
+          <Route path="/shelves/quick/favorites" element={<ShelfDetailPage quickKind="favorites" />} />
+          <Route path="/shelves/quick/want-to-read" element={<ShelfDetailPage quickKind="want-to-read" />} />
+          <Route path="/shelves/:id" element={<ShelfDetailPage />} />
           <Route path="/series/:id" element={<SeriesDetailPage />} />
           <Route path="/admin" element={<RequireAdminRoute />} />
         </Route>

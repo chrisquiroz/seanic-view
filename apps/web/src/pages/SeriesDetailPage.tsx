@@ -1,8 +1,25 @@
-import { ArrowLeft, BookOpen, Check, CheckCircle2, Circle, Layers, Loader2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Bookmark,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  Circle,
+  Heart,
+  Info,
+  Layers,
+  Loader2,
+  Plus,
+  Sparkles,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { SeriesDetailResponse } from '@seanic-view/shared';
+import type { Issue, MetadataMatchStatus, SeriesDetailResponse } from '@seanic-view/shared';
+import { AddToShelfModal } from '../components/AddToShelfModal';
 import { CoverImage } from '../components/CoverImage';
+import { IssueInfoModal } from '../components/IssueInfoModal';
+import { StarRating } from '../components/StarRating';
+import { useAuth } from '../context/AuthContext';
 import {
   api,
   ApiError,
@@ -11,12 +28,45 @@ import {
   getLocalActivityDate,
 } from '../lib/api';
 
+function MetaPillRow({ label, items }: { label: string; items: string[] }) {
+  if (items.length === 0) return null;
+  const shown = items.slice(0, 12);
+  const remaining = items.length - shown.length;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="mr-1 text-[11px] font-semibold tracking-wider text-ink-subtle uppercase">
+        {label}:
+      </span>
+      {shown.map((item) => (
+        <Link
+          key={item}
+          to={`/library?q=${encodeURIComponent(item)}`}
+          className="rounded-md border border-line bg-obsidian px-2 py-0.5 text-[11px] text-ink-muted transition-colors hover:border-accent/60 hover:text-accent-hover"
+        >
+          {item}
+        </Link>
+      ))}
+      {remaining > 0 && <span className="text-[11px] text-ink-subtle">+{remaining} more</span>}
+    </div>
+  );
+}
+
 export function SeriesDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
+
   const [data, setData] = useState<SeriesDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyIssueId, setBusyIssueId] = useState<string | null>(null);
+
+  const [shelfTarget, setShelfTarget] = useState<{ title: string; seriesId?: string; issueId?: string } | null>(null);
+  const [infoIssueId, setInfoIssueId] = useState<string | null>(null);
+
+  const [matchStatus, setMatchStatus] = useState<MetadataMatchStatus | null>(null);
+  const [matching, setMatching] = useState(false);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadSeries = useCallback(async (seriesId: string, showSpinner = false) => {
     if (showSpinner) setLoading(true);
@@ -33,7 +83,17 @@ export function SeriesDetailPage() {
 
   useEffect(() => {
     if (!id) return;
+    setInfoIssueId(null);
+    setShelfTarget(null);
+    setMatchStatus(null);
+    setMatching(false);
     void loadSeries(id, true);
+    return () => {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
   }, [id, loadSeries]);
 
   const handleToggleIssueRead = async (issueId: string, currentlyCompleted: boolean) => {
@@ -46,6 +106,76 @@ export function SeriesDetailPage() {
       setError(err instanceof ApiError ? err.message : 'Failed to update read status');
     } finally {
       setBusyIssueId(null);
+    }
+  };
+
+  const handleUpdateSeriesMeta = async (patch: {
+    isFavorite?: boolean;
+    wantToRead?: boolean;
+    rating?: number | null;
+  }) => {
+    if (!id) return;
+    try {
+      const { meta } = await api.userMeta.updateSeries(id, patch);
+      setData((prev) => (prev ? { ...prev, series: { ...prev.series, userMeta: meta } } : null));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to update series preferences');
+    }
+  };
+
+  const handleUpdateIssueMeta = async (
+    issueId: string,
+    patch: { isFavorite?: boolean; rating?: number | null }
+  ) => {
+    try {
+      const { meta } = await api.userMeta.updateIssue(issueId, patch);
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              issues: prev.issues.map((iss) => (iss.id === issueId ? { ...iss, userMeta: meta } : iss)),
+            }
+          : null
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to update issue rating');
+    }
+  };
+
+  const handleMatchMetadata = async () => {
+    if (!id || matching) return;
+    setMatching(true);
+    setError(null);
+    try {
+      const initial = await api.admin.metadata.startMatch({ seriesId: id, overwrite: false });
+      setMatchStatus(initial);
+
+      if (pollRef.current) clearInterval(pollRef.current);
+      pollRef.current = setInterval(() => {
+        void api.admin.metadata
+          .getStatus()
+          .then((s) => {
+            setMatchStatus(s);
+            if (s.status !== 'running') {
+              if (pollRef.current) {
+                clearInterval(pollRef.current);
+                pollRef.current = null;
+              }
+              setMatching(false);
+              void loadSeries(id, false);
+            }
+          })
+          .catch(() => {
+            if (pollRef.current) {
+              clearInterval(pollRef.current);
+              pollRef.current = null;
+            }
+            setMatching(false);
+          });
+      }, 1000);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to start metadata match');
+      setMatching(false);
     }
   };
 
@@ -62,7 +192,7 @@ export function SeriesDetailPage() {
     return (
       <div className="space-y-4">
         <Link
-          to="/"
+          to="/library"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -78,6 +208,7 @@ export function SeriesDetailPage() {
   if (!data) return null;
 
   const { series, issues, siblingSeries, resumeIssueId, resumeIssueNumberText, resumeState } = data;
+  const sMeta = series.userMeta ?? { isFavorite: false, wantToRead: false, rating: null, updatedAt: null };
   const readCount = series.readIssueCount ?? 0;
   const inProgCount = series.inProgressIssueCount ?? 0;
   const seriesPct = series.progressPercent ?? 0;
@@ -92,11 +223,20 @@ export function SeriesDetailPage() {
         ? `Re-read${resumeNum ? ` ${resumeNum}` : ''}`
         : `Start Issue${resumeNum ? ` ${resumeNum}` : ''}`;
 
+  const activeInfoIssue: Issue | null = infoIssueId
+    ? issues.find((i) => i.id === infoIssueId) ?? null
+    : null;
+
+  const showMatchButton = isAdmin && series.mediaType !== 'MAGAZINE';
+  const characters = series.characters ?? [];
+  const teams = series.teams ?? [];
+  const storyArcs = series.storyArcs ?? [];
+
   return (
     <div className="space-y-8">
       {/* Breadcrumb */}
       <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-        <Link to="/" className="inline-flex items-center gap-1 transition-colors hover:text-ink">
+        <Link to="/library" className="inline-flex items-center gap-1 transition-colors hover:text-ink">
           <ArrowLeft className="h-3.5 w-3.5" />
           Library
         </Link>
@@ -104,7 +244,7 @@ export function SeriesDetailPage() {
           <>
             <span>/</span>
             <Link
-              to={`/?view=franchise&franchise=${encodeURIComponent(series.franchiseGroup)}`}
+              to={`/library?view=franchise&franchise=${encodeURIComponent(series.franchiseGroup)}`}
               className="inline-flex items-center gap-1 text-accent-hover transition-colors hover:text-ink"
             >
               <Layers className="h-3 w-3" />
@@ -135,10 +275,18 @@ export function SeriesDetailPage() {
                 {formatMediaTypeLabel(series.mediaType)}
               </span>
               {series.publisher && (
-                <span className="text-xs font-medium text-ink-muted">{series.publisher}</span>
+                <Link
+                  to={`/library?q=${encodeURIComponent(series.publisher)}`}
+                  className="text-xs font-medium text-ink-muted transition-colors hover:text-accent-hover"
+                >
+                  {series.publisher}
+                </Link>
               )}
-              {series.startYear && (
-                <span className="text-xs text-ink-subtle">{series.startYear}</span>
+              {series.startYear && <span className="text-xs text-ink-subtle">{series.startYear}</span>}
+              {series.externalSource && (
+                <span className="rounded-full bg-obsidian px-2 py-0.5 text-[10px] font-medium text-ink-subtle ring-1 ring-line">
+                  {series.externalSource === 'metron' ? 'Metron' : 'Comic Vine'}
+                </span>
               )}
               {isSeriesComplete && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
@@ -152,10 +300,17 @@ export function SeriesDetailPage() {
               {series.title}
             </h1>
 
-            <p className="mt-1.5 text-sm text-ink-muted">
-              {issues.length} {issues.length === 1 ? 'issue' : 'issues'}
-              {hasSeriesProgress ? ` · ${readCount} of ${issues.length} read` : ''}
-            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
+              <span>
+                {issues.length} {issues.length === 1 ? 'issue' : 'issues'}
+                {hasSeriesProgress ? ` · ${readCount} of ${issues.length} read` : ''}
+              </span>
+              <StarRating
+                value={sMeta.rating}
+                onChange={(rating) => void handleUpdateSeriesMeta({ rating })}
+                label="Series rating"
+              />
+            </div>
 
             {hasSeriesProgress && (
               <div className="mt-3 max-w-sm">
@@ -164,28 +319,111 @@ export function SeriesDetailPage() {
                     className={`h-full rounded-full transition-all duration-300 ${
                       isSeriesComplete ? 'bg-emerald-500' : 'bg-accent'
                     }`}
-                    style={{ width: `${isSeriesComplete ? 100 : Math.max(seriesPct, inProgCount > 0 ? 6 : 0)}%` }}
+                    style={{
+                      width: `${isSeriesComplete ? 100 : Math.max(seriesPct, inProgCount > 0 ? 6 : 0)}%`,
+                    }}
                   />
                 </div>
               </div>
             )}
 
             {series.summary && (
-              <p className="mt-4 max-w-3xl text-sm leading-relaxed text-ink-muted">{series.summary}</p>
+              <p className="mt-4 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-ink-muted">
+                {series.summary}
+              </p>
+            )}
+
+            {(characters.length > 0 || teams.length > 0 || storyArcs.length > 0) && (
+              <div className="mt-4 space-y-2">
+                <MetaPillRow label="Arcs" items={storyArcs} />
+                <MetaPillRow label="Characters" items={characters} />
+                <MetaPillRow label="Teams" items={teams} />
+              </div>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             {resumeIssueId && (
               <Link
                 to={`/read/${encodeURIComponent(resumeIssueId)}`}
-                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
               >
                 <BookOpen className="h-4 w-4" />
                 {ctaLabel}
               </Link>
             )}
+
+            <button
+              type="button"
+              onClick={() => void handleUpdateSeriesMeta({ isFavorite: !sMeta.isFavorite })}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                sMeta.isFavorite
+                  ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                  : 'border-line bg-obsidian text-ink-muted hover:bg-card-hover hover:text-ink'
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${sMeta.isFavorite ? 'fill-current' : ''}`} />
+              {sMeta.isFavorite ? 'Favorited' : 'Favorite'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleUpdateSeriesMeta({ wantToRead: !sMeta.wantToRead })}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                sMeta.wantToRead
+                  ? 'border-accent/40 bg-accent-soft text-accent-hover'
+                  : 'border-line bg-obsidian text-ink-muted hover:bg-card-hover hover:text-ink'
+              }`}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${sMeta.wantToRead ? 'fill-current' : ''}`} />
+              Want to Read
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShelfTarget({ title: series.title, seriesId: series.id })}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Shelf
+            </button>
+
+            {showMatchButton && (
+              <button
+                type="button"
+                disabled={matching}
+                onClick={() => void handleMatchMetadata()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:border-accent/50 hover:bg-card-hover hover:text-ink disabled:opacity-50"
+              >
+                {matching ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 text-accent-hover" />
+                )}
+                {matching ? 'Matching…' : 'Match Metadata'}
+              </button>
+            )}
           </div>
+
+          {matchStatus && matchStatus.seriesId === series.id && (
+            <div className="rounded-lg border border-line bg-obsidian/70 px-3 py-2 text-xs text-ink-muted">
+              {matchStatus.status === 'running' ? (
+                <span>
+                  Matching {matchStatus.processedIssues}/{matchStatus.totalIssues}
+                  {matchStatus.activeProvider
+                    ? ` via ${matchStatus.activeProvider === 'metron' ? 'Metron' : 'Comic Vine'}`
+                    : ''}
+                  {matchStatus.rateLimitMessage ? ` · ${matchStatus.rateLimitMessage}` : '…'}
+                </span>
+              ) : (
+                <span>
+                  Metadata {matchStatus.status}: {matchStatus.matchedCount} matched,{' '}
+                  {matchStatus.unmatchedCount} unmatched, {matchStatus.skippedCount} already matched
+                  {matchStatus.errorCount > 0 ? `, ${matchStatus.errorCount} errors` : ''}.
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -225,6 +463,7 @@ export function SeriesDetailPage() {
               const prog = issue.progress ?? null;
               const isRead = Boolean(prog?.isCompleted);
               const isReading = Boolean(prog && !prog.isCompleted);
+              const isFav = Boolean(issue.userMeta?.isFavorite);
               const pct = isRead
                 ? 100
                 : prog && issue.pageCount > 0
@@ -263,7 +502,7 @@ export function SeriesDetailPage() {
                     )}
                   </Link>
 
-                  <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+                  <div className="flex flex-1 flex-col justify-between gap-2 p-2.5 sm:p-3">
                     <div>
                       <Link
                         to={`/read/${encodeURIComponent(issue.id)}`}
@@ -272,7 +511,7 @@ export function SeriesDetailPage() {
                       >
                         {issue.title}
                       </Link>
-                      {(issue.year || issue.volume !== null) && (
+                      {(issue.releaseDate || issue.year || issue.volume !== null) && (
                         <p className="mt-1 text-[11px] text-ink-subtle">
                           {[issue.volume !== null ? `Vol. ${issue.volume}` : null, issue.year]
                             .filter(Boolean)
@@ -283,12 +522,12 @@ export function SeriesDetailPage() {
 
                     <div className="flex items-center justify-between gap-1 pt-0.5">
                       {isRead ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        <span className="inline-flex items-center rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                           Read
                         </span>
                       ) : isReading ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-accent-hover">
-                          Reading · p.{(prog?.currentPage ?? 0) + 1}
+                        <span className="inline-flex items-center rounded-md bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-accent-hover">
+                          p.{(prog?.currentPage ?? 0) + 1}
                         </span>
                       ) : (
                         <span className="inline-flex items-center rounded-md bg-obsidian px-1.5 py-0.5 text-[10px] font-medium text-ink-subtle ring-1 ring-line">
@@ -296,26 +535,59 @@ export function SeriesDetailPage() {
                         </span>
                       )}
 
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleToggleIssueRead(issue.id, isRead)}
-                        title={isRead ? 'Mark as unread' : 'Mark as read'}
-                        aria-label={isRead ? `Mark ${issue.title} unread` : `Mark ${issue.title} read`}
-                        className={`rounded-md p-1 transition-colors disabled:opacity-40 ${
-                          isRead
-                            ? 'text-emerald-400 hover:bg-emerald-500/15'
-                            : 'text-ink-subtle hover:bg-card-hover hover:text-ink'
-                        }`}
-                      >
-                        {isBusy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : isRead ? (
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        ) : (
-                          <Circle className="h-3.5 w-3.5" />
-                        )}
-                      </button>
+                      <div className="flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setInfoIssueId(issue.id)}
+                          title="Issue info & metadata"
+                          aria-label={`Info for ${issue.title}`}
+                          className="rounded-md p-1 text-ink-subtle transition-colors hover:bg-card-hover hover:text-ink"
+                        >
+                          <Info className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShelfTarget({ title: `${series.title} — ${issue.title}`, issueId: issue.id })
+                          }
+                          title="Add issue to shelf"
+                          aria-label={`Add ${issue.title} to shelf`}
+                          className="rounded-md p-1 text-ink-subtle transition-colors hover:bg-card-hover hover:text-ink"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleUpdateIssueMeta(issue.id, { isFavorite: !isFav })}
+                          title={isFav ? 'Remove favorite' : 'Favorite issue'}
+                          aria-label={isFav ? `Unfavorite ${issue.title}` : `Favorite ${issue.title}`}
+                          className={`rounded-md p-1 transition-colors ${
+                            isFav ? 'text-rose-400 hover:bg-rose-500/15' : 'text-ink-subtle hover:bg-card-hover hover:text-ink'
+                          }`}
+                        >
+                          <Heart className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleToggleIssueRead(issue.id, isRead)}
+                          title={isRead ? 'Mark as unread' : 'Mark as read'}
+                          aria-label={isRead ? `Mark ${issue.title} unread` : `Mark ${issue.title} read`}
+                          className={`rounded-md p-1 transition-colors disabled:opacity-40 ${
+                            isRead
+                              ? 'text-emerald-400 hover:bg-emerald-500/15'
+                              : 'text-ink-subtle hover:bg-card-hover hover:text-ink'
+                          }`}
+                        >
+                          {isBusy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : isRead ? (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          ) : (
+                            <Circle className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -324,6 +596,25 @@ export function SeriesDetailPage() {
           </div>
         )}
       </section>
+
+      <AddToShelfModal
+        open={Boolean(shelfTarget)}
+        title={shelfTarget?.title ?? ''}
+        seriesId={shelfTarget?.seriesId}
+        issueId={shelfTarget?.issueId}
+        onClose={() => setShelfTarget(null)}
+      />
+
+      <IssueInfoModal
+        issue={activeInfoIssue}
+        seriesTitle={series.title}
+        onClose={() => setInfoIssueId(null)}
+        onUpdateMeta={(issueId, patch) => void handleUpdateIssueMeta(issueId, patch)}
+        onAddToShelf={(iss) => {
+          setInfoIssueId(null);
+          setShelfTarget({ title: `${series.title} — ${iss.title}`, issueId: iss.id });
+        }}
+      />
     </div>
   );
 }

@@ -686,7 +686,7 @@ export function ReaderPage() {
         <AlertCircle className="h-8 w-8 text-red-400" />
         <p className="text-sm text-red-300">{error ?? 'Issue not found'}</p>
         <Link
-          to="/"
+          to="/library"
           className="rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink hover:bg-card-hover"
         >
           Back to Library

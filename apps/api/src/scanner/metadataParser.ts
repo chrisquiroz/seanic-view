@@ -12,6 +12,10 @@ export interface ParsedIssueMetadata {
   penciller: string | null;
   publisher: string | null;
   tags: string[];
+  characters: string[];
+  teams: string[];
+  storyArcs: string[];
+  releaseDate: string | null;
   hasComicInfo: boolean;
   coverPageIndex: number | null;
 }
@@ -235,6 +239,10 @@ export function parseIssueMetadata(fileName: string, comicInfoXml: string | null
     penciller: null,
     publisher: null,
     tags: [],
+    characters: [],
+    teams: [],
+    storyArcs: [],
+    releaseDate: null,
     hasComicInfo: false,
     coverPageIndex: null,
   };
@@ -275,6 +283,22 @@ export function parseIssueMetadata(fileName: string, comicInfoXml: string | null
       tagSet.add(tag);
     }
     result.tags = [...tagSet];
+
+    result.characters = [...new Set(splitTagList(ci.Characters))];
+    result.teams = [...new Set(splitTagList(ci.Teams))];
+    result.storyArcs = [...new Set(splitTagList(ci.StoryArc))];
+
+    const ciMonth = asInt(ci.Month, 1, 12);
+    const ciDay = asInt(ci.Day, 1, 31);
+    if (ciYear !== null) {
+      if (ciMonth !== null && ciDay !== null) {
+        result.releaseDate = `${ciYear}-${String(ciMonth).padStart(2, '0')}-${String(ciDay).padStart(2, '0')}`;
+      } else if (ciMonth !== null) {
+        result.releaseDate = `${ciYear}-${String(ciMonth).padStart(2, '0')}`;
+      } else {
+        result.releaseDate = String(ciYear);
+      }
+    }
 
     result.coverPageIndex = extractFrontCoverIndex(ci);
   } catch (err) {

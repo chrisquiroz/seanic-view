@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, FolderOpen, Layers, LayoutGrid, Search, Settings, X } from 'lucide-react';
+import { ArrowLeft, Check, FolderOpen, Heart, Layers, LayoutGrid, Search, Settings, Star, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { LibraryGridItem, LibraryViewMode, MediaFilter } from '@seanic-view/shared';
@@ -23,19 +23,32 @@ export function LibraryPage() {
   const viewMode: LibraryViewMode = searchParams.get('view') === 'franchise' ? 'franchise' : 'series';
   const activeFranchise = searchParams.get('franchise');
 
-  const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '');
-  const [debouncedQuery, setDebouncedQuery] = useState(searchParams.get('q') ?? '');
+  const urlQuery = searchParams.get('q') ?? '';
+  const [searchInput, setSearchInput] = useState(urlQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(urlQuery);
 
   const [items, setItems] = useState<LibraryGridItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setSearchInput(urlQuery);
+    setDebouncedQuery(urlQuery.trim());
+  }, [urlQuery]);
+
+  useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedQuery(searchInput.trim());
-    }, 200);
+      const next = searchInput.trim();
+      setDebouncedQuery(next);
+      if (next !== (searchParams.get('q') ?? '').trim()) {
+        const updated = new URLSearchParams(searchParams);
+        if (next) updated.set('q', next);
+        else updated.delete('q');
+        setSearchParams(updated, { replace: true });
+      }
+    }, 220);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, searchParams, setSearchParams]);
 
   useEffect(() => {
     let active = true;
@@ -109,7 +122,7 @@ export function LibraryPage() {
             type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search series, franchises, publishers…"
+            placeholder="Search title, writer, artist, character, arc…"
             aria-label="Search library"
             className="w-full rounded-xl border border-line bg-card py-2.5 pr-9 pl-10 text-sm text-ink placeholder:text-ink-subtle transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
           />
@@ -320,6 +333,19 @@ export function LibraryPage() {
                   <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-2 py-0.5 text-[10px] font-medium tracking-wide text-ink-muted uppercase ring-1 ring-white/10 backdrop-blur-sm">
                     {formatMediaTypeShort(item.mediaType)}
                   </span>
+                  {(item.userMeta?.isFavorite || item.userMeta?.rating) && (
+                    <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold text-ink ring-1 ring-white/10 backdrop-blur-sm">
+                      {item.userMeta.isFavorite && (
+                        <Heart className="h-2.5 w-2.5 fill-rose-400 text-rose-400" />
+                      )}
+                      {item.userMeta.rating && (
+                        <span className="inline-flex items-center gap-0.5 text-amber-300 tabular-nums">
+                          <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                          {item.userMeta.rating}
+                        </span>
+                      )}
+                    </span>
+                  )}
                   {isAllRead ? (
                     <span className="absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
                       <Check className="h-2.5 w-2.5" strokeWidth={2.5} />

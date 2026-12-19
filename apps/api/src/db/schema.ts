@@ -54,9 +54,14 @@ export const series = sqliteTable(
     summary: text('summary'),
     publisher: text('publisher'),
     startYear: integer('start_year'),
+    characters: text('characters').notNull().default('[]'),
+    teams: text('teams').notNull().default('[]'),
+    storyArcs: text('story_arcs').notNull().default('[]'),
+    releaseDate: text('release_date'),
     externalSource: text('external_source'),
     externalId: text('external_id'),
     metadataUpdatedAt: integer('metadata_updated_at'),
+    metadataMatchedAt: integer('metadata_matched_at'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -99,9 +104,14 @@ export const issues = sqliteTable(
     penciller: text('penciller'),
     publisher: text('publisher'),
     tags: text('tags').notNull().default('[]'),
+    characters: text('characters').notNull().default('[]'),
+    teams: text('teams').notNull().default('[]'),
+    storyArcs: text('story_arcs').notNull().default('[]'),
+    releaseDate: text('release_date'),
     hasComicInfo: integer('has_comic_info', { mode: 'boolean' }).notNull().default(false),
     externalSource: text('external_source'),
     externalId: text('external_id'),
+    metadataMatchedAt: integer('metadata_matched_at'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },
@@ -201,9 +211,92 @@ export const pagePanels = sqliteTable(
   ]
 );
 
+export const userSeriesMeta = sqliteTable(
+  'user_series_meta',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    seriesId: text('series_id')
+      .notNull()
+      .references(() => series.id, { onDelete: 'cascade' }),
+    isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
+    wantToRead: integer('want_to_read', { mode: 'boolean' }).notNull().default(false),
+    rating: integer('rating'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_user_series_meta_unique').on(table.userId, table.seriesId),
+    index('idx_user_series_meta_user').on(table.userId),
+  ]
+);
+
+export const userIssueMeta = sqliteTable(
+  'user_issue_meta',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    issueId: text('issue_id')
+      .notNull()
+      .references(() => issues.id, { onDelete: 'cascade' }),
+    isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
+    rating: integer('rating'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_user_issue_meta_unique').on(table.userId, table.issueId),
+    index('idx_user_issue_meta_user').on(table.userId),
+  ]
+);
+
+export const userCollections = sqliteTable(
+  'user_collections',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description'),
+    type: text('type', { enum: ['MANUAL', 'SMART'] }).notNull(),
+    rulesJson: text('rules_json'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [index('idx_user_collections_user').on(table.userId)]
+);
+
+export const userCollectionItems = sqliteTable(
+  'user_collection_items',
+  {
+    id: text('id').primaryKey(),
+    collectionId: text('collection_id')
+      .notNull()
+      .references(() => userCollections.id, { onDelete: 'cascade' }),
+    seriesId: text('series_id').references(() => series.id, { onDelete: 'cascade' }),
+    issueId: text('issue_id').references(() => issues.id, { onDelete: 'cascade' }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    addedAt: integer('added_at').notNull(),
+  },
+  (table) => [index('idx_user_collection_items_collection').on(table.collectionId)]
+);
+
+export const appSettings = sqliteTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
 export type UserRow = typeof users.$inferSelect;
 export type LibraryRootRow = typeof libraryRoots.$inferSelect;
 export type SeriesRow = typeof series.$inferSelect;
 export type IssueRow = typeof issues.$inferSelect;
 export type ReadingProgressRow = typeof readingProgress.$inferSelect;
 export type BookmarkRow = typeof bookmarks.$inferSelect;
+export type UserSeriesMetaRow = typeof userSeriesMeta.$inferSelect;
+export type UserIssueMetaRow = typeof userIssueMeta.$inferSelect;
+export type UserCollectionRow = typeof userCollections.$inferSelect;
+export type UserCollectionItemRow = typeof userCollectionItems.$inferSelect;

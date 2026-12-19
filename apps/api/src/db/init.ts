@@ -47,9 +47,14 @@ const INIT_STATEMENTS: string[] = [
     summary TEXT,
     publisher TEXT,
     start_year INTEGER,
+    characters TEXT NOT NULL DEFAULT '[]',
+    teams TEXT NOT NULL DEFAULT '[]',
+    story_arcs TEXT NOT NULL DEFAULT '[]',
+    release_date TEXT,
     external_source TEXT,
     external_id TEXT,
     metadata_updated_at INTEGER,
+    metadata_matched_at INTEGER,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
@@ -82,9 +87,14 @@ const INIT_STATEMENTS: string[] = [
     penciller TEXT,
     publisher TEXT,
     tags TEXT NOT NULL DEFAULT '[]',
+    characters TEXT NOT NULL DEFAULT '[]',
+    teams TEXT NOT NULL DEFAULT '[]',
+    story_arcs TEXT NOT NULL DEFAULT '[]',
+    release_date TEXT,
     has_comic_info INTEGER NOT NULL DEFAULT 0,
     external_source TEXT,
     external_id TEXT,
+    metadata_matched_at INTEGER,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
@@ -138,6 +148,55 @@ const INIT_STATEMENTS: string[] = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_page_panels_key ON page_panels(issue_id, page_index, file_mtime_ms, trimmed)`,
   `CREATE INDEX IF NOT EXISTS idx_page_panels_issue ON page_panels(issue_id)`,
+  `CREATE TABLE IF NOT EXISTS user_series_meta (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    series_id TEXT NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+    is_favorite INTEGER NOT NULL DEFAULT 0,
+    want_to_read INTEGER NOT NULL DEFAULT 0,
+    rating INTEGER CHECK (rating IS NULL OR (rating >= 1 AND rating <= 5)),
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_user_series_meta_unique ON user_series_meta(user_id, series_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_user_series_meta_user ON user_series_meta(user_id)`,
+  `CREATE TABLE IF NOT EXISTS user_issue_meta (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    issue_id TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+    is_favorite INTEGER NOT NULL DEFAULT 0,
+    rating INTEGER CHECK (rating IS NULL OR (rating >= 1 AND rating <= 5)),
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_user_issue_meta_unique ON user_issue_meta(user_id, issue_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_user_issue_meta_user ON user_issue_meta(user_id)`,
+  `CREATE TABLE IF NOT EXISTS user_collections (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    description TEXT,
+    type TEXT NOT NULL CHECK (type IN ('MANUAL', 'SMART')),
+    rules_json TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_user_collections_user ON user_collections(user_id)`,
+  `CREATE TABLE IF NOT EXISTS user_collection_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    collection_id TEXT NOT NULL REFERENCES user_collections(id) ON DELETE CASCADE,
+    series_id TEXT REFERENCES series(id) ON DELETE CASCADE,
+    issue_id TEXT REFERENCES issues(id) ON DELETE CASCADE,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    added_at INTEGER NOT NULL,
+    CHECK (series_id IS NOT NULL OR issue_id IS NOT NULL)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_user_collection_items_collection ON user_collection_items(collection_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_user_collection_items_series ON user_collection_items(collection_id, series_id) WHERE series_id IS NOT NULL`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_user_collection_items_issue ON user_collection_items(collection_id, issue_id) WHERE issue_id IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
 ];
 
 async function ensureColumn(tableName: string, columnName: string, definitionSql: string): Promise<boolean> {
@@ -162,4 +221,17 @@ export async function initializeDatabase(): Promise<void> {
   if (addedDimensionsFlag) {
     await sqliteClient.execute(`UPDATE issues SET dimensions_probed = 1 WHERE file_extension = 'pdf'`);
   }
+
+  // Upgrade existing Phase 1/2 databases with Phase 3A rich metadata columns
+  for (const table of ['series', 'issues'] as const) {
+    await ensureColumn(table, 'characters', "TEXT NOT NULL DEFAULT '[]'");
+    await ensureColumn(table, 'teams', "TEXT NOT NULL DEFAULT '[]'");
+    await ensureColumn(table, 'story_arcs', "TEXT NOT NULL DEFAULT '[]'");
+    await ensureColumn(table, 'release_date', 'TEXT');
+    await ensureColumn(table, 'metadata_matched_at', 'INTEGER');
+  }
+
+  await sqliteClient.execute(
+    `CREATE INDEX IF NOT EXISTS idx_issues_metadata_matched ON issues(metadata_matched_at)`
+  );
 }

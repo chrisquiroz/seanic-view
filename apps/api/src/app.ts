@@ -6,12 +6,15 @@ import { webDistDir } from './config.js';
 import { adminFsRouter } from './routes/adminFs.js';
 import { adminInvitesRouter } from './routes/adminInvites.js';
 import { adminLibrariesRouter } from './routes/adminLibraries.js';
+import { adminMetadataRouter } from './routes/adminMetadata.js';
 import { adminScanRouter } from './routes/adminScan.js';
 import { authRouter } from './routes/auth.js';
+import { homeRouter } from './routes/home.js';
 import { libraryRouter } from './routes/library.js';
 import { mediaRouter } from './routes/media.js';
 import { preferencesRouter } from './routes/preferences.js';
 import { bookmarksRouter, issueProgressRouter } from './routes/progress.js';
+import { shelvesRouter } from './routes/shelves.js';
 import { HttpError, sendError } from './utils/http.js';
 
 export function createApp(): express.Express {
@@ -40,11 +43,14 @@ export function createApp(): express.Express {
   app.use('/api/admin/libraries', adminLibrariesRouter);
   app.use('/api/admin/invites', adminInvitesRouter);
   app.use('/api/admin/scan', adminScanRouter);
+  app.use('/api/admin/metadata', adminMetadataRouter);
+  app.use('/api/home', homeRouter);
   app.use('/api/library', libraryRouter);
   app.use('/api/issues', issueProgressRouter);
   app.use('/api/issues', mediaRouter);
   app.use('/api/bookmarks', bookmarksRouter);
   app.use('/api/me', preferencesRouter);
+  app.use('/api/me', shelvesRouter);
 
   // Return JSON 404 for unknown API routes instead of falling through to SPA HTML
   app.all('/api/{*splat}', (_req, res) => {

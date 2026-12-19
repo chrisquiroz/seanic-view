@@ -122,6 +122,34 @@ export const BookmarkSchema = z.object({
 });
 export type Bookmark = z.infer<typeof BookmarkSchema>;
 
+export const UserSeriesMetaSchema = z.object({
+  isFavorite: z.boolean(),
+  wantToRead: z.boolean(),
+  rating: z.number().int().min(1).max(5).nullable(),
+  updatedAt: z.number().int().nullable(),
+});
+export type UserSeriesMeta = z.infer<typeof UserSeriesMetaSchema>;
+
+export const UserIssueMetaSchema = z.object({
+  isFavorite: z.boolean(),
+  rating: z.number().int().min(1).max(5).nullable(),
+  updatedAt: z.number().int().nullable(),
+});
+export type UserIssueMeta = z.infer<typeof UserIssueMetaSchema>;
+
+export const UpdateUserSeriesMetaRequestSchema = z.object({
+  isFavorite: z.boolean().optional(),
+  wantToRead: z.boolean().optional(),
+  rating: z.number().int().min(1).max(5).nullable().optional(),
+});
+export type UpdateUserSeriesMetaRequest = z.infer<typeof UpdateUserSeriesMetaRequestSchema>;
+
+export const UpdateUserIssueMetaRequestSchema = z.object({
+  isFavorite: z.boolean().optional(),
+  rating: z.number().int().min(1).max(5).nullable().optional(),
+});
+export type UpdateUserIssueMetaRequest = z.infer<typeof UpdateUserIssueMetaRequestSchema>;
+
 export const SeriesSchema = z.object({
   id: z.string(),
   libraryRootId: z.string(),
@@ -135,15 +163,21 @@ export const SeriesSchema = z.object({
   summary: z.string().nullable(),
   publisher: z.string().nullable(),
   startYear: z.number().int().nullable(),
+  characters: z.array(z.string()).default([]),
+  teams: z.array(z.string()).default([]),
+  storyArcs: z.array(z.string()).default([]),
+  releaseDate: z.string().nullable().default(null),
   externalSource: z.string().nullable(),
   externalId: z.string().nullable(),
   metadataUpdatedAt: z.number().int().nullable(),
+  metadataMatchedAt: z.number().int().nullable().default(null),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
   readIssueCount: z.number().int().nonnegative().optional(),
   inProgressIssueCount: z.number().int().nonnegative().optional(),
   progressPercent: z.number().int().min(0).max(100).optional(),
   resumeIssueId: z.string().nullable().optional(),
+  userMeta: UserSeriesMetaSchema.nullable().optional(),
 });
 export type Series = z.infer<typeof SeriesSchema>;
 
@@ -222,12 +256,18 @@ export const IssueSchema = z.object({
   penciller: z.string().nullable(),
   publisher: z.string().nullable(),
   tags: z.array(z.string()),
+  characters: z.array(z.string()).default([]),
+  teams: z.array(z.string()).default([]),
+  storyArcs: z.array(z.string()).default([]),
+  releaseDate: z.string().nullable().default(null),
   hasComicInfo: z.boolean(),
   externalSource: z.string().nullable(),
   externalId: z.string().nullable(),
+  metadataMatchedAt: z.number().int().nullable().default(null),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
   progress: ReadingProgressSchema.nullable().optional(),
+  userMeta: UserIssueMetaSchema.nullable().optional(),
 });
 export type Issue = z.infer<typeof IssueSchema>;
 
@@ -429,3 +469,225 @@ export function isWideSpreadDimensions(width: number | null | undefined, height:
   if (!width || !height || width <= 0 || height <= 0) return false;
   return width > height * WIDE_SPREAD_RATIO;
 }
+
+// --- Phase 3A: Home Discovery, Shelves & Metadata Scraper ---
+
+export const CompactSeriesRefSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  mediaType: MediaTypeSchema,
+  franchiseGroup: z.string().nullable(),
+  publisher: z.string().nullable().optional(),
+});
+export type CompactSeriesRef = z.infer<typeof CompactSeriesRefSchema>;
+
+export const OnDeckItemSchema = z.object({
+  kind: z.enum(['in_progress', 'next_up']),
+  issue: IssueSchema,
+  series: CompactSeriesRefSchema,
+  progress: ReadingProgressSchema.nullable(),
+  lastActivityAt: z.number().int(),
+});
+export type OnDeckItem = z.infer<typeof OnDeckItemSchema>;
+
+export const HomeRecentIssueSchema = z.object({
+  issue: IssueSchema,
+  series: CompactSeriesRefSchema,
+  progress: ReadingProgressSchema.nullable(),
+});
+export type HomeRecentIssue = z.infer<typeof HomeRecentIssueSchema>;
+
+export const HomeDashboardResponseSchema = z.object({
+  onDeck: z.array(OnDeckItemSchema),
+  recentIssues: z.array(HomeRecentIssueSchema),
+  recentSeries: z.array(SeriesSchema),
+});
+export type HomeDashboardResponse = z.infer<typeof HomeDashboardResponseSchema>;
+
+export const SurpriseResponseSchema = z.object({
+  pick: z
+    .object({
+      issue: IssueSchema,
+      series: CompactSeriesRefSchema,
+    })
+    .nullable(),
+});
+export type SurpriseResponse = z.infer<typeof SurpriseResponseSchema>;
+
+export const ShelfTypeSchema = z.enum(['MANUAL', 'SMART']);
+export type ShelfType = z.infer<typeof ShelfTypeSchema>;
+
+export const SmartShelfTargetSchema = z.enum(['SERIES', 'ISSUES']);
+export type SmartShelfTarget = z.infer<typeof SmartShelfTargetSchema>;
+
+export const SmartShelfReadStatusSchema = z.enum(['UNREAD', 'IN_PROGRESS', 'COMPLETED']);
+export type SmartShelfReadStatus = z.infer<typeof SmartShelfReadStatusSchema>;
+
+export const SmartShelfRulesSchema = z.object({
+  target: SmartShelfTargetSchema.default('SERIES'),
+  mediaType: MediaTypeSchema.nullable().optional(),
+  publisher: z.string().trim().max(120).nullable().optional(),
+  yearMin: z.number().int().min(1800).max(2150).nullable().optional(),
+  yearMax: z.number().int().min(1800).max(2150).nullable().optional(),
+  readStatus: SmartShelfReadStatusSchema.nullable().optional(),
+  minRating: z.number().int().min(1).max(5).nullable().optional(),
+  favoriteOnly: z.boolean().optional(),
+  wantToReadOnly: z.boolean().optional(),
+  creatorOrCharacterQuery: z.string().trim().max(160).nullable().optional(),
+});
+export type SmartShelfRules = z.infer<typeof SmartShelfRulesSchema>;
+
+export const ShelfSummarySchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  type: ShelfTypeSchema,
+  rules: SmartShelfRulesSchema.nullable(),
+  itemCount: z.number().int().nonnegative(),
+  coverIssueIds: z.array(z.string()),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+export type ShelfSummary = z.infer<typeof ShelfSummarySchema>;
+
+export const ShelfSeriesEntrySchema = z.object({
+  kind: z.literal('series'),
+  itemId: z.string().nullable(),
+  series: SeriesSchema,
+  addedAt: z.number().int().nullable(),
+});
+
+export const ShelfIssueEntrySchema = z.object({
+  kind: z.literal('issue'),
+  itemId: z.string().nullable(),
+  issue: IssueSchema,
+  series: CompactSeriesRefSchema,
+  addedAt: z.number().int().nullable(),
+});
+
+export const ShelfEntrySchema = z.discriminatedUnion('kind', [
+  ShelfSeriesEntrySchema,
+  ShelfIssueEntrySchema,
+]);
+export type ShelfEntry = z.infer<typeof ShelfEntrySchema>;
+
+export const ShelfDetailResponseSchema = z.object({
+  shelf: ShelfSummarySchema,
+  items: z.array(ShelfEntrySchema),
+});
+export type ShelfDetailResponse = z.infer<typeof ShelfDetailResponseSchema>;
+
+export const ShelfMembershipSchema = z.object({
+  shelfId: z.string(),
+  name: z.string(),
+  contains: z.boolean(),
+  itemId: z.string().nullable(),
+});
+export type ShelfMembership = z.infer<typeof ShelfMembershipSchema>;
+
+export const QuickShelfSummarySchema = z.object({
+  favoritesCount: z.number().int().nonnegative(),
+  favoritesCovers: z.array(z.string()),
+  wantToReadCount: z.number().int().nonnegative(),
+  wantToReadCovers: z.array(z.string()),
+});
+export type QuickShelfSummary = z.infer<typeof QuickShelfSummarySchema>;
+
+export const CreateShelfRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Shelf name is required').max(100),
+  description: z.string().trim().max(400).nullable().optional(),
+  type: ShelfTypeSchema,
+  rules: SmartShelfRulesSchema.nullable().optional(),
+});
+export type CreateShelfRequest = z.infer<typeof CreateShelfRequestSchema>;
+
+export const UpdateShelfRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Shelf name is required').max(100).optional(),
+  description: z.string().trim().max(400).nullable().optional(),
+  rules: SmartShelfRulesSchema.nullable().optional(),
+});
+export type UpdateShelfRequest = z.infer<typeof UpdateShelfRequestSchema>;
+
+export const AddShelfItemRequestSchema = z
+  .object({
+    seriesId: z.string().trim().min(1).optional(),
+    issueId: z.string().trim().min(1).optional(),
+  })
+  .refine((v) => Boolean(v.seriesId) !== Boolean(v.issueId), {
+    message: 'Provide exactly one of seriesId or issueId',
+  });
+export type AddShelfItemRequest = z.infer<typeof AddShelfItemRequestSchema>;
+
+export const MetadataProviderSchema = z.enum(['metron', 'comicvine']);
+export type MetadataProvider = z.infer<typeof MetadataProviderSchema>;
+
+export const MetronAuthSchemeSchema = z.enum(['Token', 'Bearer']);
+export type MetronAuthScheme = z.infer<typeof MetronAuthSchemeSchema>;
+
+export const MetadataSettingsResponseSchema = z.object({
+  hasMetronApiToken: z.boolean(),
+  metronAuthScheme: MetronAuthSchemeSchema,
+  hasComicVineApiKey: z.boolean(),
+  metronDailyUsed: z.number().int().nonnegative(),
+  metronDailyLimit: z.number().int().positive(),
+  metronSustainedRemaining: z.number().int().nonnegative().nullable(),
+  metronSustainedResetAt: z.number().int().nullable(),
+  updatedAt: z.number().int().nullable(),
+});
+export type MetadataSettingsResponse = z.infer<typeof MetadataSettingsResponseSchema>;
+
+export const UpdateMetadataSettingsRequestSchema = z.object({
+  metronApiToken: z.string().trim().max(512).optional(),
+  metronAuthScheme: MetronAuthSchemeSchema.optional(),
+  clearMetron: z.boolean().optional(),
+  comicVineApiKey: z.string().trim().max(512).optional(),
+  clearComicVine: z.boolean().optional(),
+});
+export type UpdateMetadataSettingsRequest = z.infer<typeof UpdateMetadataSettingsRequestSchema>;
+
+export const TestMetadataProviderRequestSchema = z.object({
+  provider: MetadataProviderSchema,
+  metronApiToken: z.string().trim().max(512).optional(),
+  comicVineApiKey: z.string().trim().max(512).optional(),
+});
+export type TestMetadataProviderRequest = z.infer<typeof TestMetadataProviderRequestSchema>;
+
+export const TestMetadataProviderResponseSchema = z.object({
+  ok: z.boolean(),
+  message: z.string(),
+  authScheme: MetronAuthSchemeSchema.optional(),
+});
+export type TestMetadataProviderResponse = z.infer<typeof TestMetadataProviderResponseSchema>;
+
+export const StartMetadataMatchRequestSchema = z
+  .object({
+    seriesId: z.string().trim().min(1).optional(),
+    overwrite: z.boolean().optional(),
+  })
+  .optional();
+export type StartMetadataMatchRequest = z.infer<typeof StartMetadataMatchRequestSchema>;
+
+export const MetadataMatchStateSchema = z.enum(['idle', 'running', 'completed', 'cancelled', 'error']);
+export type MetadataMatchState = z.infer<typeof MetadataMatchStateSchema>;
+
+export const MetadataMatchStatusSchema = z.object({
+  status: MetadataMatchStateSchema,
+  seriesId: z.string().nullable(),
+  totalSeries: z.number().int().nonnegative(),
+  processedSeries: z.number().int().nonnegative(),
+  totalIssues: z.number().int().nonnegative(),
+  processedIssues: z.number().int().nonnegative(),
+  matchedCount: z.number().int().nonnegative(),
+  unmatchedCount: z.number().int().nonnegative(),
+  skippedCount: z.number().int().nonnegative(),
+  skippedMagazines: z.number().int().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+  currentItem: z.string().nullable(),
+  activeProvider: MetadataProviderSchema.nullable(),
+  rateLimitMessage: z.string().nullable(),
+  startedAt: z.number().int().nullable(),
+  finishedAt: z.number().int().nullable(),
+  recentErrors: z.array(ScanErrorEntrySchema),
+});
+export type MetadataMatchStatus = z.infer<typeof MetadataMatchStatusSchema>;

@@ -10,6 +10,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CreatedInviteResponse, InviteToken, LibraryRoot, ScanStatus } from '@seanic-view/shared';
 import { FolderBrowserModal } from '../components/FolderBrowserModal';
+import { MetadataSettingsSection } from '../components/MetadataSettingsSection';
 import { ScanProgressBanner } from '../components/ScanProgressBanner';
 import { api, ApiError, formatMediaTypeLabel } from '../lib/api';
 
@@ -323,6 +324,9 @@ export function AdminSettingsPage() {
           )}
         </div>
       </section>
+
+      {/* Metadata Scraper */}
+      <MetadataSettingsSection />
 
       {/* Invite Links */}
       <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">

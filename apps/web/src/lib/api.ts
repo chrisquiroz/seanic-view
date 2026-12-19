@@ -3,6 +3,7 @@ import type {
   Bookmark,
   BrowseResponse,
   CreatedInviteResponse,
+  HomeDashboardResponse,
   InviteCheckResponse,
   InviteToken,
   IssueDetailResponse,
@@ -12,12 +13,26 @@ import type {
   LibraryViewMode,
   MediaFilter,
   MediaType,
+  MetadataMatchStatus,
+  MetadataProvider,
+  MetadataSettingsResponse,
   PagePanelsResponse,
+  QuickShelfSummary,
   ReaderPreferences,
   ReadingProgress,
   ScanStatus,
   SeriesDetailResponse,
+  ShelfDetailResponse,
+  ShelfMembership,
+  ShelfSummary,
+  ShelfType,
+  SmartShelfRules,
+  SurpriseResponse,
+  TestMetadataProviderResponse,
+  UpdateMetadataSettingsRequest,
   User,
+  UserIssueMeta,
+  UserSeriesMeta,
 } from '@seanic-view/shared';
 
 export class ApiError extends Error {
@@ -78,6 +93,75 @@ export const api = {
         body: JSON.stringify(payload),
       }),
   },
+  home: {
+    get: () => requestJson<HomeDashboardResponse>('/api/home'),
+    surprise: (mediaType: MediaType) =>
+      requestJson<SurpriseResponse>(`/api/home/surprise?mediaType=${encodeURIComponent(mediaType)}`),
+  },
+  userMeta: {
+    getSeries: (seriesId: string) =>
+      requestJson<{ meta: UserSeriesMeta }>(`/api/me/series/${encodeURIComponent(seriesId)}/meta`),
+    updateSeries: (
+      seriesId: string,
+      payload: { isFavorite?: boolean; wantToRead?: boolean; rating?: number | null }
+    ) =>
+      requestJson<{ meta: UserSeriesMeta }>(`/api/me/series/${encodeURIComponent(seriesId)}/meta`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+    getIssue: (issueId: string) =>
+      requestJson<{ meta: UserIssueMeta }>(`/api/me/issues/${encodeURIComponent(issueId)}/meta`),
+    updateIssue: (issueId: string, payload: { isFavorite?: boolean; rating?: number | null }) =>
+      requestJson<{ meta: UserIssueMeta }>(`/api/me/issues/${encodeURIComponent(issueId)}/meta`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+  },
+  shelves: {
+    list: () => requestJson<{ shelves: ShelfSummary[]; quick: QuickShelfSummary }>('/api/me/shelves'),
+    get: (id: string) => requestJson<ShelfDetailResponse>(`/api/me/shelves/${encodeURIComponent(id)}`),
+    getQuick: (kind: 'favorites' | 'want-to-read') =>
+      requestJson<ShelfDetailResponse>(`/api/me/shelves/quick/${encodeURIComponent(kind)}`),
+    create: (payload: {
+      name: string;
+      description?: string | null;
+      type: ShelfType;
+      rules?: SmartShelfRules | null;
+    }) =>
+      requestJson<{ shelf: ShelfSummary }>('/api/me/shelves', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    update: (
+      id: string,
+      payload: { name?: string; description?: string | null; rules?: SmartShelfRules | null }
+    ) =>
+      requestJson<{ shelf: ShelfSummary }>(`/api/me/shelves/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+    delete: (id: string) =>
+      requestJson<{ ok: boolean }>(`/api/me/shelves/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    memberships: (target: { seriesId?: string; issueId?: string }) => {
+      const qs = new URLSearchParams();
+      if (target.seriesId) qs.set('seriesId', target.seriesId);
+      if (target.issueId) qs.set('issueId', target.issueId);
+      return requestJson<{ memberships: ShelfMembership[] }>(`/api/me/shelves/memberships?${qs.toString()}`);
+    },
+    addItem: (shelfId: string, payload: { seriesId?: string; issueId?: string }) =>
+      requestJson<{ itemId: string; alreadyPresent?: boolean }>(
+        `/api/me/shelves/${encodeURIComponent(shelfId)}/items`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      ),
+    removeItem: (shelfId: string, itemId: string) =>
+      requestJson<{ ok: boolean }>(
+        `/api/me/shelves/${encodeURIComponent(shelfId)}/items/${encodeURIComponent(itemId)}`,
+        { method: 'DELETE' }
+      ),
+  },
   library: {
     list: (params: {
       mediaType: MediaFilter;
@@ -126,6 +210,31 @@ export const api = {
       requestJson<{ ok: boolean }>(`/api/admin/invites/${encodeURIComponent(id)}`, {
         method: 'DELETE',
       }),
+    metadata: {
+      getSettings: () => requestJson<MetadataSettingsResponse>('/api/admin/metadata/settings'),
+      updateSettings: (payload: UpdateMetadataSettingsRequest) =>
+        requestJson<MetadataSettingsResponse>('/api/admin/metadata/settings', {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        }),
+      testProvider: (payload: {
+        provider: MetadataProvider;
+        metronApiToken?: string;
+        comicVineApiKey?: string;
+      }) =>
+        requestJson<TestMetadataProviderResponse>('/api/admin/metadata/test', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }),
+      startMatch: (payload?: { seriesId?: string; overwrite?: boolean }) =>
+        requestJson<MetadataMatchStatus>('/api/admin/metadata/match', {
+          method: 'POST',
+          body: JSON.stringify(payload ?? {}),
+        }),
+      cancelMatch: () =>
+        requestJson<MetadataMatchStatus>('/api/admin/metadata/cancel', { method: 'POST' }),
+      getStatus: () => requestJson<MetadataMatchStatus>('/api/admin/metadata/status'),
+    },
   },
   reader: {
     getManifest: (issueId: string) =>

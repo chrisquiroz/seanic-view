@@ -7,7 +7,7 @@ import sharp from 'sharp';
 import type { FileExtension, ScanErrorEntry, ScanStatus } from '@seanic-view/shared';
 import { coversCacheDir } from '../config.js';
 import { db } from '../db/index.js';
-import { compareIssues, parsePagesJson } from '../db/mappers.js';
+import { compareIssues, parsePagesJson, parseTagsJson } from '../db/mappers.js';
 import { issues, libraryRoots, pagePanels, series, type LibraryRootRow } from '../db/schema.js';
 import { SUPPORTED_EXTENSIONS } from '../services/fsBrowserService.js';
 import {
@@ -499,6 +499,10 @@ class ScannerService {
           penciller: meta.penciller,
           publisher: meta.publisher,
           tags: JSON.stringify(meta.tags),
+          characters: JSON.stringify(meta.characters),
+          teams: JSON.stringify(meta.teams),
+          storyArcs: JSON.stringify(meta.storyArcs),
+          releaseDate: meta.releaseDate,
           hasComicInfo: meta.hasComicInfo,
           updatedAt: ts,
         };
@@ -557,6 +561,19 @@ class ScannerService {
       const publisher = s.publisher ?? sIssues.find((i) => i.publisher)?.publisher ?? null;
       const summary = s.summary ?? first.summary ?? null;
 
+      const mergeList = (existingRaw: string, selector: (row: (typeof sIssues)[number]) => string) => {
+        const seen = new Set<string>();
+        const out: string[] = [];
+        for (const val of [...parseTagsJson(existingRaw), ...sIssues.flatMap((i) => parseTagsJson(selector(i)))]) {
+          const k = val.toLowerCase();
+          if (!seen.has(k)) {
+            seen.add(k);
+            out.push(val);
+          }
+        }
+        return JSON.stringify(out);
+      };
+
       await db
         .update(series)
         .set({
@@ -565,6 +582,9 @@ class ScannerService {
           startYear,
           publisher,
           summary,
+          characters: mergeList(s.characters, (i) => i.characters),
+          teams: mergeList(s.teams, (i) => i.teams),
+          storyArcs: mergeList(s.storyArcs, (i) => i.storyArcs),
           updatedAt: Date.now(),
         })
         .where(eq(series.id, s.id));

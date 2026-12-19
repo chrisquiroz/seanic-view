@@ -1,4 +1,4 @@
-import { Library, LogOut, Settings, Shield } from 'lucide-react';
+import { Bookmark, Home, Library, LogOut, Settings, Shield } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { BrandMark } from './BrandMark';
@@ -14,7 +14,9 @@ export function AppShell() {
   };
 
   const navItems = [
-    { to: '/', label: 'Library', icon: Library, end: true },
+    { to: '/', label: 'Home', icon: Home, end: true },
+    { to: '/library', label: 'Library', icon: Library, end: false },
+    { to: '/shelves', label: 'Shelves', icon: Bookmark, end: false },
     ...(isAdmin ? [{ to: '/admin', label: 'Admin', icon: Settings, end: false }] : []),
   ];
 

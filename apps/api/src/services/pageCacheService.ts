@@ -47,7 +47,7 @@ const MAX_INPUT_PIXELS = 268402689 * 2;
 
 export function createOrientedSharp(extracted: ExtractedPage): Sharp {
   return extracted.isEncodedImage
-    ? sharp(extracted.buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate()
+    ? sharp(extracted.buffer, { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'none' }).rotate()
     : sharp(extracted.buffer, {
         raw: {
           width: extracted.rawWidth!,
@@ -55,6 +55,7 @@ export function createOrientedSharp(extracted: ExtractedPage): Sharp {
           channels: extracted.rawChannels ?? 4,
         },
         limitInputPixels: MAX_INPUT_PIXELS,
+        failOn: 'none',
       });
 }
 

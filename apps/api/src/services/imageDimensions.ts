@@ -168,7 +168,7 @@ export async function readImageDimensionsWithFallback(buf: Buffer): Promise<Imag
   if (fast) return fast;
 
   try {
-    const meta = await sharp(buf, { limitInputPixels: 268402689 * 2 }).metadata();
+    const meta = await sharp(buf, { limitInputPixels: 268402689 * 2, failOn: 'none' }).metadata();
     if (meta.width && meta.height) {
       return applyExifOrientation(meta.width, meta.height, meta.orientation);
     }
@@ -190,7 +190,7 @@ export async function probeDiskImageDimensions(filePath: string): Promise<ImageD
       await handle.close();
     }
 
-    const meta = await sharp(filePath, { limitInputPixels: 268402689 * 2 }).metadata();
+    const meta = await sharp(filePath, { limitInputPixels: 268402689 * 2, failOn: 'none' }).metadata();
     if (meta.width && meta.height) {
       return applyExifOrientation(meta.width, meta.height, meta.orientation);
     }

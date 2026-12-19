@@ -1,5 +1,33 @@
-import type { Bookmark, Issue, IssuePageMeta, ReadingProgress, Series } from '@seanic-view/shared';
-import type { BookmarkRow, IssueRow, ReadingProgressRow, SeriesRow } from './schema.js';
+import type {
+  Bookmark,
+  Issue,
+  IssuePageMeta,
+  ReadingProgress,
+  Series,
+  UserIssueMeta,
+  UserSeriesMeta,
+} from '@seanic-view/shared';
+import type {
+  BookmarkRow,
+  IssueRow,
+  ReadingProgressRow,
+  SeriesRow,
+  UserIssueMetaRow,
+  UserSeriesMetaRow,
+} from './schema.js';
+
+export function parseTagsJson(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .map((s) => s.trim());
+  } catch {
+    return [];
+  }
+}
 
 export function toSeriesDto(row: SeriesRow): Series {
   return {
@@ -15,22 +43,17 @@ export function toSeriesDto(row: SeriesRow): Series {
     summary: row.summary ?? null,
     publisher: row.publisher ?? null,
     startYear: row.startYear ?? null,
+    characters: parseTagsJson(row.characters),
+    teams: parseTagsJson(row.teams),
+    storyArcs: parseTagsJson(row.storyArcs),
+    releaseDate: row.releaseDate ?? null,
     externalSource: row.externalSource ?? null,
     externalId: row.externalId ?? null,
     metadataUpdatedAt: row.metadataUpdatedAt ?? null,
+    metadataMatchedAt: row.metadataMatchedAt ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
-}
-
-export function parseTagsJson(raw: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
-  } catch {
-    return [];
-  }
 }
 
 export function parsePagesJson(raw: string): IssuePageMeta[] {
@@ -54,7 +77,9 @@ export function parsePagesJson(raw: string): IssuePageMeta[] {
   }
 }
 
-export function toIssueDto(row: IssueRow): Issue {
+export type IssueSummaryRow = Omit<IssueRow, 'pagesJson' | 'dimensionsProbed'>;
+
+export function toIssueDto(row: IssueSummaryRow): Issue {
   return {
     id: row.id,
     seriesId: row.seriesId,
@@ -77,11 +102,33 @@ export function toIssueDto(row: IssueRow): Issue {
     penciller: row.penciller ?? null,
     publisher: row.publisher ?? null,
     tags: parseTagsJson(row.tags),
+    characters: parseTagsJson(row.characters),
+    teams: parseTagsJson(row.teams),
+    storyArcs: parseTagsJson(row.storyArcs),
+    releaseDate: row.releaseDate ?? null,
     hasComicInfo: row.hasComicInfo,
     externalSource: row.externalSource ?? null,
     externalId: row.externalId ?? null,
+    metadataMatchedAt: row.metadataMatchedAt ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+export function toUserSeriesMetaDto(row: UserSeriesMetaRow | undefined | null): UserSeriesMeta {
+  return {
+    isFavorite: Boolean(row?.isFavorite),
+    wantToRead: Boolean(row?.wantToRead),
+    rating: row?.rating ?? null,
+    updatedAt: row?.updatedAt ?? null,
+  };
+}
+
+export function toUserIssueMetaDto(row: UserIssueMetaRow | undefined | null): UserIssueMeta {
+  return {
+    isFavorite: Boolean(row?.isFavorite),
+    rating: row?.rating ?? null,
+    updatedAt: row?.updatedAt ?? null,
   };
 }
 

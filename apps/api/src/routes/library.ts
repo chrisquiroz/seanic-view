@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import {
   LibraryViewModeSchema,
@@ -16,11 +16,14 @@ import {
   toIssueDto,
   toProgressDto,
   toSeriesDto,
+  toUserIssueMetaDto,
+  toUserSeriesMetaDto,
 } from '../db/mappers.js';
-import { issues, readingProgress, series } from '../db/schema.js';
+import { issues, readingProgress, series, userIssueMeta, userSeriesMeta } from '../db/schema.js';
 import { buildSortTitle } from '../scanner/pathRules.js';
 import { getParam, HttpError } from '../utils/http.js';
 import { compareNatural } from '../utils/paths.js';
+import { LIGHT_ISSUE_SELECT } from './home.js';
 
 export const libraryRouter = Router();
 
@@ -51,6 +54,10 @@ export async function findSiblingIssueNavigation(seriesId: string, issueId: stri
   };
 }
 
+function escapeSqlLike(input: string): string {
+  return input.replace(/[\\%_]/g, '\\$&');
+}
+
 libraryRouter.get('/series', async (req, res) => {
   const mediaParam = typeof req.query.mediaType === 'string' ? req.query.mediaType.toUpperCase() : 'ALL';
   const mediaParsed = MediaFilterSchema.safeParse(mediaParam);
@@ -60,31 +67,64 @@ libraryRouter.get('/series', async (req, res) => {
   const viewParsed = LibraryViewModeSchema.safeParse(viewParam);
   const viewMode = viewParsed.success ? viewParsed.data : 'series';
 
-  const query = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const franchiseFilter = typeof req.query.franchise === 'string' ? req.query.franchise.trim() : '';
+  const sortParam = typeof req.query.sort === 'string' ? req.query.sort.toLowerCase() : 'title';
 
-  const allRows =
-    mediaFilter === 'ALL'
-      ? await db.select().from(series)
-      : await db.select().from(series).where(eq(series.mediaType, mediaFilter));
+  let filtered;
+  if (query.length > 0) {
+    const pattern = `%${escapeSqlLike(query.toLowerCase())}%`;
+    const issueMatches = await db
+      .selectDistinct({ seriesId: issues.seriesId })
+      .from(issues)
+      .where(
+        or(
+          sql`lower(${issues.title}) LIKE ${pattern} ESCAPE '\\'`,
+          sql`lower(coalesce(${issues.writer}, '')) LIKE ${pattern} ESCAPE '\\'`,
+          sql`lower(coalesce(${issues.penciller}, '')) LIKE ${pattern} ESCAPE '\\'`,
+          sql`lower(coalesce(${issues.publisher}, '')) LIKE ${pattern} ESCAPE '\\'`,
+          sql`lower(coalesce(${issues.characters}, '')) LIKE ${pattern} ESCAPE '\\'`,
+          sql`lower(coalesce(${issues.teams}, '')) LIKE ${pattern} ESCAPE '\\'`,
+          sql`lower(coalesce(${issues.storyArcs}, '')) LIKE ${pattern} ESCAPE '\\'`,
+          sql`lower(coalesce(${issues.tags}, '')) LIKE ${pattern} ESCAPE '\\'`
+        )
+      );
+    const matchedSeriesIdsFromIssues = issueMatches.map((r) => r.seriesId);
 
-  const filtered = allRows.filter((row) => {
-    if (franchiseFilter) {
-      if (!row.franchiseGroup || row.franchiseGroup.toLowerCase() !== franchiseFilter.toLowerCase()) {
-        return false;
-      }
-    }
-    if (query) {
-      const hay = [row.title, row.franchiseGroup ?? '', row.publisher ?? ''].join(' ').toLowerCase();
-      if (!hay.includes(query)) return false;
-    }
-    return true;
-  });
+    const seriesMatchCond = or(
+      sql`lower(${series.title}) LIKE ${pattern} ESCAPE '\\'`,
+      sql`lower(coalesce(${series.franchiseGroup}, '')) LIKE ${pattern} ESCAPE '\\'`,
+      sql`lower(coalesce(${series.publisher}, '')) LIKE ${pattern} ESCAPE '\\'`,
+      sql`lower(coalesce(${series.characters}, '')) LIKE ${pattern} ESCAPE '\\'`,
+      sql`lower(coalesce(${series.teams}, '')) LIKE ${pattern} ESCAPE '\\'`,
+      sql`lower(coalesce(${series.storyArcs}, '')) LIKE ${pattern} ESCAPE '\\'`,
+      ...(matchedSeriesIdsFromIssues.length > 0 ? [inArray(series.id, matchedSeriesIdsFromIssues)] : [])
+    );
 
-  // Sort deterministically by sortTitle with natural numbering
-  filtered.sort((a, b) => compareNatural(a.sortTitle, b.sortTitle));
+    const whereCond =
+      mediaFilter === 'ALL' ? seriesMatchCond : and(eq(series.mediaType, mediaFilter), seriesMatchCond);
+    filtered = await db.select().from(series).where(whereCond);
+  } else {
+    filtered =
+      mediaFilter === 'ALL'
+        ? await db.select().from(series)
+        : await db.select().from(series).where(eq(series.mediaType, mediaFilter));
+  }
 
-  // Aggregate per-user reading progress for the returned series
+  if (franchiseFilter) {
+    const fLower = franchiseFilter.toLowerCase();
+    filtered = filtered.filter(
+      (row) => row.franchiseGroup && row.franchiseGroup.toLowerCase() === fLower
+    );
+  }
+
+  if (sortParam === 'recent') {
+    filtered.sort((a, b) => b.createdAt - a.createdAt || compareNatural(a.sortTitle, b.sortTitle));
+  } else {
+    filtered.sort((a, b) => compareNatural(a.sortTitle, b.sortTitle));
+  }
+
+  // Aggregate per-user reading progress & userMeta for the returned series
   const progressBySeries = new Map<
     string,
     {
@@ -93,20 +133,27 @@ libraryRouter.get('/series', async (req, res) => {
       latestInProgress: { issueId: string; updatedAt: number } | null;
     }
   >();
+  const seriesMetaMap = new Map<string, ReturnType<typeof toUserSeriesMetaDto>>();
 
   if (filtered.length > 0) {
     const seriesIds = filtered.map((r) => r.id);
-    const progRows = await db
-      .select({
-        seriesId: issues.seriesId,
-        issueId: readingProgress.issueId,
-        isCompleted: readingProgress.isCompleted,
-        currentPage: readingProgress.currentPage,
-        updatedAt: readingProgress.updatedAt,
-      })
-      .from(readingProgress)
-      .innerJoin(issues, eq(readingProgress.issueId, issues.id))
-      .where(and(eq(readingProgress.userId, req.user!.id), inArray(issues.seriesId, seriesIds)));
+    const [progRows, metaRows] = await Promise.all([
+      db
+        .select({
+          seriesId: issues.seriesId,
+          issueId: readingProgress.issueId,
+          isCompleted: readingProgress.isCompleted,
+          currentPage: readingProgress.currentPage,
+          updatedAt: readingProgress.updatedAt,
+        })
+        .from(readingProgress)
+        .innerJoin(issues, eq(readingProgress.issueId, issues.id))
+        .where(and(eq(readingProgress.userId, req.user!.id), inArray(issues.seriesId, seriesIds))),
+      db
+        .select()
+        .from(userSeriesMeta)
+        .where(and(eq(userSeriesMeta.userId, req.user!.id), inArray(userSeriesMeta.seriesId, seriesIds))),
+    ]);
 
     for (const p of progRows) {
       const agg = progressBySeries.get(p.seriesId) ?? {
@@ -124,6 +171,10 @@ libraryRouter.get('/series', async (req, res) => {
       }
       progressBySeries.set(p.seriesId, agg);
     }
+
+    for (const m of metaRows) {
+      seriesMetaMap.set(m.seriesId, toUserSeriesMetaDto(m));
+    }
   }
 
   const enrichSeries = (row: (typeof filtered)[number]) => {
@@ -139,6 +190,7 @@ libraryRouter.get('/series', async (req, res) => {
       inProgressIssueCount,
       progressPercent,
       resumeIssueId: agg?.latestInProgress?.issueId ?? null,
+      userMeta: seriesMetaMap.get(row.id) ?? null,
     };
   };
 
@@ -227,22 +279,36 @@ libraryRouter.get('/series/:id', async (req, res) => {
     throw new HttpError(404, 'Series not found');
   }
 
-  const issueRows = await db.select().from(issues).where(eq(issues.seriesId, seriesRow.id));
+  const issueRows = await db.select(LIGHT_ISSUE_SELECT).from(issues).where(eq(issues.seriesId, seriesRow.id));
   issueRows.sort(compareIssues);
 
   const issueIds = issueRows.map((i) => i.id);
-  const progressRows =
+  const [progressRows, seriesMetaRows, issueMetaRows] = await Promise.all([
     issueIds.length > 0
-      ? await db
+      ? db
           .select()
           .from(readingProgress)
           .where(and(eq(readingProgress.userId, req.user!.id), inArray(readingProgress.issueId, issueIds)))
-      : [];
+      : Promise.resolve([]),
+    db
+      .select()
+      .from(userSeriesMeta)
+      .where(and(eq(userSeriesMeta.userId, req.user!.id), eq(userSeriesMeta.seriesId, seriesRow.id)))
+      .limit(1),
+    issueIds.length > 0
+      ? db
+          .select()
+          .from(userIssueMeta)
+          .where(and(eq(userIssueMeta.userId, req.user!.id), inArray(userIssueMeta.issueId, issueIds)))
+      : Promise.resolve([]),
+  ]);
   const progressMap = new Map(progressRows.map((p) => [p.issueId, toProgressDto(p)]));
+  const issueMetaMap = new Map(issueMetaRows.map((m) => [m.issueId, toUserIssueMetaDto(m)]));
 
   const enrichedIssues = issueRows.map((row) => ({
     ...toIssueDto(row),
     progress: progressMap.get(row.id) ?? null,
+    userMeta: issueMetaMap.get(row.id) ?? null,
   }));
 
   let readIssueCount = 0;
@@ -313,6 +379,7 @@ libraryRouter.get('/series/:id', async (req, res) => {
       inProgressIssueCount,
       progressPercent,
       resumeIssueId: resumeIssue?.id ?? null,
+      userMeta: toUserSeriesMetaDto(seriesMetaRows[0]),
     },
     issues: enrichedIssues,
     siblingSeries,
