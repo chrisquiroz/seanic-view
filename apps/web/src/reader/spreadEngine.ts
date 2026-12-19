@@ -75,7 +75,9 @@ export function findSpreadIndexForPage(slots: SpreadSlot[], pageIndex: number): 
   if (slots.length === 0) return 0;
   const found = slots.findIndex((slot) => slot.pages.some((p) => p.index === pageIndex));
   if (found >= 0) return found;
-  return Math.max(0, Math.min(slots.length - 1, pageIndex));
+  const after = slots.findIndex((slot) => slot.pages.some((p) => p.index > pageIndex));
+  if (after >= 0) return after;
+  return slots.length - 1;
 }
 
 export function getHighestPageIndex(slot: SpreadSlot | undefined): number {
@@ -83,10 +85,18 @@ export function getHighestPageIndex(slot: SpreadSlot | undefined): number {
   return slot.pages[slot.pages.length - 1]!.index;
 }
 
-export function formatSpreadLabel(slot: SpreadSlot | undefined, totalPages: number): string {
+export function formatSpreadLabel(
+  slot: SpreadSlot | undefined,
+  totalPages: number,
+  visiblePosByIndex?: Map<number, number>
+): string {
   if (!slot || slot.pages.length === 0 || totalPages === 0) return '0 / 0';
+  const displayNum = (rawIdx: number) => {
+    const pos = visiblePosByIndex?.get(rawIdx);
+    return (pos !== undefined ? pos : rawIdx) + 1;
+  };
   if (slot.pages.length === 2) {
-    return `${slot.pages[0]!.index + 1}–${slot.pages[1]!.index + 1} / ${totalPages}`;
+    return `${displayNum(slot.pages[0]!.index)}–${displayNum(slot.pages[1]!.index)} / ${totalPages}`;
   }
-  return `${slot.pages[0]!.index + 1} / ${totalPages}`;
+  return `${displayNum(slot.pages[0]!.index)} / ${totalPages}`;
 }

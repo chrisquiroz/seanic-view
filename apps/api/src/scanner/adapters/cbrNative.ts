@@ -397,3 +397,68 @@ export async function nativeProbePageDimensions(
     });
   }
 }
+
+/**
+ * Single-pass extraction of a small batch of entries (e.g., front/back 3 edge pages)
+ * into a temporary scratch dir cleaned in `finally`.
+ */
+export async function nativeExtractMultipleEntries(
+  tool: NativeCbrTool,
+  filePath: string,
+  pages: IssuePageMeta[]
+): Promise<Map<number, Buffer>> {
+  const out = new Map<number, Buffer>();
+  if (pages.length === 0) return out;
+
+  const toolArgs: string[] = [];
+  const seenArgs = new Set<string>();
+  for (const page of pages) {
+    const arg = toToolEntryArg(page.name);
+    if (tool.kind === '7z' && isUnsafeFor7zArg(arg)) {
+      throw new Error(`Entry name unsupported by 7z CLI argument syntax: ${page.name}`);
+    }
+    if (!seenArgs.has(arg)) {
+      seenArgs.add(arg);
+      toolArgs.push(arg);
+    }
+  }
+
+  const workDir = path.join(tmpCacheDir, `cbr-nat-batch-${crypto.randomUUID()}`);
+  await fsp.mkdir(workDir, { recursive: true });
+
+  try {
+    if (tool.kind === '7z') {
+      await runTool(
+        tool.executable,
+        ['x', '-y', '-p', '-spd', '-aoa', '-sccUTF-8', `-o${workDir}`, '--', filePath, ...toolArgs],
+        PROBE_TIMEOUT_MS
+      );
+    } else {
+      await runTool(
+        tool.executable,
+        ['x', '-p-', '-o+', '-y', '--', filePath, ...toolArgs, `${workDir}${path.sep}`],
+        PROBE_TIMEOUT_MS
+      );
+    }
+
+    const fileMap = new Map<string, string>();
+    await collectExtractedFilesMap(workDir, workDir, fileMap);
+
+    for (const page of pages) {
+      const norm = normalizeArchiveEntryName(page.name);
+      const extractedPath = fileMap.get(norm) ?? fileMap.get(norm.toLowerCase());
+      if (!extractedPath) continue;
+      out.set(page.index, await fsp.readFile(extractedPath));
+    }
+
+    if (out.size === 0) {
+      throw new Error(`Native ${tool.kind} batch extracted 0 of ${pages.length} entries`);
+    }
+
+    return out;
+  } finally {
+    await fsp.rm(workDir, { recursive: true, force: true }).catch((err) => {
+      console.warn(`[cbr] Failed to clean native batch temp folder ${workDir}:`, err);
+    });
+  }
+}

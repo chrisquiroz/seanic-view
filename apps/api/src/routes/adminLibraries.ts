@@ -1,13 +1,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { asc, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq, isNull } from 'drizzle-orm';
 import { Router } from 'express';
 import { CreateLibraryRootRequestSchema } from '@seanic-view/shared';
 import { requireAdmin, requireAuth } from '../auth/middleware.js';
 import { coversCacheDir } from '../config.js';
 import { db } from '../db/index.js';
-import { issues, libraryRoots, series } from '../db/schema.js';
+import { issues, libraryRoots, readingListItems, series } from '../db/schema.js';
 import { pageCacheService } from '../services/pageCacheService.js';
 import { formatZodError, getParam, HttpError } from '../utils/http.js';
 import { normalizeFsPath, pathKey } from '../utils/paths.js';
@@ -107,6 +107,10 @@ adminLibrariesRouter.delete('/:id', async (req, res) => {
     .where(eq(issues.libraryRootId, id));
 
   await db.delete(libraryRoots).where(eq(libraryRoots.id, id));
+  await db
+    .update(readingListItems)
+    .set({ matchStatus: 'MISSING' })
+    .where(and(isNull(readingListItems.issueId), eq(readingListItems.matchStatus, 'MATCHED')));
 
   // Clean up only Seanic View's cached files; never touch original media on disk
   const issueIds = rootIssues.map((row) => row.id);

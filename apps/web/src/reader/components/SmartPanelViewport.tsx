@@ -26,6 +26,7 @@ interface SmartPanelViewportProps {
   issueId: string;
   page: ManifestPage;
   totalPages: number;
+  nextVisiblePageIndex?: number | null;
   enterFrom: 'start' | 'end';
   showFullFirst: boolean;
   showFullLast: boolean;
@@ -51,6 +52,7 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
       issueId,
       page,
       totalPages,
+      nextVisiblePageIndex,
       enterFrom,
       showFullFirst,
       showFullLast,
@@ -129,10 +131,11 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
       }
     }, [issueId, page.index, page.width, page.height, autoTrim, key]);
 
-    // Prefetch next page's panels quietly
+    // Prefetch next visible page's panels quietly
     useEffect(() => {
-      const nextIdx = page.index + 1;
-      if (nextIdx >= totalPages) return;
+      const nextIdx =
+        nextVisiblePageIndex !== undefined ? nextVisiblePageIndex : page.index + 1;
+      if (nextIdx === null || nextIdx < 0 || nextIdx >= totalPages) return;
       const nextKey = cacheKey(issueId, nextIdx, autoTrim);
       if (panelMemoryCache.has(nextKey)) return;
       const timer = setTimeout(() => {
@@ -142,7 +145,7 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
           .catch(() => undefined);
       }, 250);
       return () => clearTimeout(timer);
-    }, [issueId, page.index, totalPages, autoTrim]);
+    }, [issueId, page.index, nextVisiblePageIndex, totalPages, autoTrim]);
 
     const steps = useMemo<GuidedStep[]>(() => {
       if (!panels || panels.length <= 1) {

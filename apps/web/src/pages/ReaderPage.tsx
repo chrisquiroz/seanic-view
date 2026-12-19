@@ -1,10 +1,11 @@
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   DEFAULT_READER_PREFERENCES,
   type Bookmark,
   type IssueManifestResponse,
+  type ManifestPage,
   type ReaderPreferences,
   type ReadingMode,
 } from '@seanic-view/shared';
@@ -35,9 +36,27 @@ function pickFetchWidth(viewportWidth: number): number {
   return 2000;
 }
 
+function snapToNearestVisiblePage(rawIdx: number, visible: ManifestPage[]): number {
+  if (visible.length === 0) return 0;
+  if (visible.some((p) => p.index === rawIdx)) return rawIdx;
+  const after = visible.find((p) => p.index > rawIdx);
+  if (after) return after.index;
+  return visible[visible.length - 1]!.index;
+}
+
 export function ReaderPage() {
   const { issueId } = useParams<{ issueId: string }>();
+  const [searchParams] = useSearchParams();
+  const listId = searchParams.get('listId');
   const navigate = useNavigate();
+
+  const buildIssueUrl = useCallback(
+    (targetIssueId: string) =>
+      listId
+        ? `/read/${encodeURIComponent(targetIssueId)}?listId=${encodeURIComponent(listId)}`
+        : `/read/${encodeURIComponent(targetIssueId)}`,
+    [listId]
+  );
 
   const [manifest, setManifest] = useState<IssueManifestResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,6 +64,8 @@ export function ReaderPage() {
 
   const [prefs, setPrefs] = useState<ReaderPreferences>(DEFAULT_READER_PREFERENCES);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const skipCreditPagesRef = useRef<boolean>(DEFAULT_READER_PREFERENCES.skipCreditPages);
+  skipCreditPagesRef.current = prefs.skipCreditPages;
 
   const [currentPage, setCurrentPage] = useState(0);
   const [panelEnterFrom, setPanelEnterFrom] = useState<'start' | 'end'>('start');
@@ -75,15 +96,22 @@ export function ReaderPage() {
   const pendingDeltaRef = useRef<number>(0);
   const isScrubbingRef = useRef<boolean>(false);
   const progressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastSavedRef = useRef<{ issueId: string; currentPage: number; dirty: boolean }>({
+  const lastSavedRef = useRef<{
+    issueId: string;
+    currentPage: number;
+    isCompleted: boolean;
+    dirty: boolean;
+  }>({
     issueId: '',
     currentPage: -1,
+    isCompleted: false,
     dirty: false,
   });
   const latestProgressRef = useRef<{
     issueId: string;
     currentPage: number;
     totalPages: number;
+    isCompleted: boolean;
   } | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -119,6 +147,7 @@ export function ReaderPage() {
     const isDirty =
       lastSavedRef.current.issueId !== latest.issueId ||
       lastSavedRef.current.currentPage !== latest.currentPage ||
+      (latest.isCompleted && !lastSavedRef.current.isCompleted) ||
       delta > 0;
 
     if (!isDirty) return;
@@ -128,12 +157,16 @@ export function ReaderPage() {
     lastSavedRef.current = {
       issueId: latest.issueId,
       currentPage: latest.currentPage,
+      isCompleted: lastSavedRef.current.issueId === latest.issueId
+        ? lastSavedRef.current.isCompleted || latest.isCompleted
+        : latest.isCompleted,
       dirty: false,
     };
 
     const payload = {
       currentPage: latest.currentPage,
       totalPages: latest.totalPages,
+      isCompleted: latest.isCompleted ? true : undefined,
       activityDate: getLocalActivityDate(),
       pagesViewedDelta: delta,
     };
@@ -186,22 +219,28 @@ export function ReaderPage() {
     visitedPagesRef.current = new Set();
     pendingDeltaRef.current = 0;
     latestProgressRef.current = null;
-    lastSavedRef.current = { issueId, currentPage: -1, dirty: false };
+    lastSavedRef.current = { issueId, currentPage: -1, isCompleted: false, dirty: false };
 
     api.reader
-      .getManifest(issueId)
+      .getManifest(issueId, listId)
       .then((res) => {
         if (!active) return;
         setManifest(res);
         setBookmarks(res.bookmarks);
-        const startPage =
+        const rawStart =
           res.progress && !res.progress.isCompleted && res.pages.length > 0
             ? Math.max(0, Math.min(res.pages.length - 1, res.progress.currentPage))
             : 0;
-        setCurrentPage(startPage);
+        const skippedCount = res.pages.filter((p) => p.isSkipped).length;
+        const initialVisible =
+          skipCreditPagesRef.current && skippedCount > 0 && skippedCount < res.pages.length
+            ? res.pages.filter((p) => !p.isSkipped)
+            : res.pages;
+        setCurrentPage(snapToNearestVisiblePage(rawStart, initialVisible));
         lastSavedRef.current = {
           issueId,
           currentPage: res.progress ? res.progress.currentPage : -1,
+          isCompleted: Boolean(res.progress?.isCompleted),
           dirty: false,
         };
       })
@@ -215,7 +254,7 @@ export function ReaderPage() {
     return () => {
       active = false;
     };
-  }, [issueId, flushProgress]);
+  }, [issueId, listId, flushProgress]);
 
   // Flush pending progress on visibilitychange (hidden), pagehide, and unmount
   useEffect(() => {
@@ -256,8 +295,43 @@ export function ReaderPage() {
     }, PREFS_DEBOUNCE_MS);
   }, []);
 
-  const pages = manifest?.pages ?? [];
-  const totalPages = pages.length;
+  const allPages = manifest?.pages ?? [];
+  const totalRawPages = allPages.length;
+
+  const hiddenPageCount = useMemo(
+    () => allPages.reduce((acc, p) => acc + (p.isSkipped ? 1 : 0), 0),
+    [allPages]
+  );
+
+  const visiblePages = useMemo(() => {
+    if (prefs.skipCreditPages && hiddenPageCount > 0 && hiddenPageCount < allPages.length) {
+      return allPages.filter((p) => !p.isSkipped);
+    }
+    return allPages;
+  }, [allPages, prefs.skipCreditPages, hiddenPageCount]);
+
+  const totalVisiblePages = visiblePages.length;
+
+  const visiblePosByIndex = useMemo(() => {
+    const map = new Map<number, number>();
+    visiblePages.forEach((p, idx) => map.set(p.index, idx));
+    return map;
+  }, [visiblePages]);
+
+  const lastVisiblePageIndex =
+    totalVisiblePages > 0 ? visiblePages[totalVisiblePages - 1]!.index : 0;
+
+  // Safeguard 4: snap cleanly to the nearest visible page if currentPage lands on a hidden page
+  useEffect(() => {
+    if (!manifest || totalVisiblePages === 0) return;
+    if (!visiblePosByIndex.has(currentPage)) {
+      const snapped = snapToNearestVisiblePage(currentPage, visiblePages);
+      setCurrentPage(snapped);
+      if (prefs.readingMode === 'scroll') {
+        setScrollJump({ pageIndex: snapped, token: Date.now() + Math.random() });
+      }
+    }
+  }, [manifest, totalVisiblePages, visiblePosByIndex, visiblePages, currentPage, prefs.readingMode]);
 
   const spreadState = useMemo(
     () =>
@@ -271,8 +345,8 @@ export function ReaderPage() {
   );
 
   const spreads = useMemo(
-    () => buildReadingSpreads(pages, spreadState.enabled, prefs.offsetCover),
-    [pages, spreadState.enabled, prefs.offsetCover]
+    () => buildReadingSpreads(visiblePages, spreadState.enabled, prefs.offsetCover),
+    [visiblePages, spreadState.enabled, prefs.offsetCover]
   );
 
   const activeSpreadIndex = useMemo(
@@ -285,25 +359,29 @@ export function ReaderPage() {
     if (prefs.readingMode === 'fit' && activeSpread) {
       return activeSpread.pages.map((p) => p.index);
     }
-    return totalPages > 0 ? [Math.max(0, Math.min(totalPages - 1, currentPage))] : [];
-  }, [prefs.readingMode, activeSpread, currentPage, totalPages]);
+    if (totalVisiblePages === 0) return [];
+    return [visiblePosByIndex.has(currentPage) ? currentPage : snapToNearestVisiblePage(currentPage, visiblePages)];
+  }, [prefs.readingMode, activeSpread, currentPage, totalVisiblePages, visiblePosByIndex, visiblePages]);
 
   // Highest visible page index (Safeguard 2: auto-completes on final double-page spread!)
   const highestVisiblePage = useMemo(() => {
     if (prefs.readingMode === 'fit' && activeSpread) {
       return getHighestPageIndex(activeSpread);
     }
-    return currentPage;
-  }, [prefs.readingMode, activeSpread, currentPage]);
+    return activePageIndices[activePageIndices.length - 1] ?? currentPage;
+  }, [prefs.readingMode, activeSpread, activePageIndices, currentPage]);
 
   // Record session-unique visited pages and schedule debounced progress sync
   const scheduleProgressSync = useCallback(
     (visibleIndices: number[], highestIdx: number) => {
-      if (!manifest || !issueId || totalPages === 0 || isScrubbingRef.current) return;
+      if (!manifest || !issueId || totalRawPages === 0 || totalVisiblePages === 0 || isScrubbingRef.current) {
+        return;
+      }
+      if (!visiblePosByIndex.has(highestIdx)) return;
 
       let newlySeen = 0;
       for (const idx of visibleIndices) {
-        if (idx >= 0 && idx < totalPages && !visitedPagesRef.current.has(idx)) {
+        if (idx >= 0 && idx < totalRawPages && !visitedPagesRef.current.has(idx)) {
           visitedPagesRef.current.add(idx);
           newlySeen += 1;
         }
@@ -315,7 +393,8 @@ export function ReaderPage() {
       latestProgressRef.current = {
         issueId,
         currentPage: highestIdx,
-        totalPages,
+        totalPages: totalRawPages,
+        isCompleted: highestIdx >= lastVisiblePageIndex,
       };
 
       if (progressTimerRef.current) clearTimeout(progressTimerRef.current);
@@ -323,13 +402,31 @@ export function ReaderPage() {
         flushProgress(false);
       }, PROGRESS_DEBOUNCE_MS);
     },
-    [manifest, issueId, totalPages, flushProgress]
+    [
+      manifest,
+      issueId,
+      totalRawPages,
+      totalVisiblePages,
+      visiblePosByIndex,
+      lastVisiblePageIndex,
+      flushProgress,
+    ]
   );
 
   useEffect(() => {
-    if (!manifest || !prefsLoaded || totalPages === 0) return;
+    if (!manifest || !prefsLoaded || totalVisiblePages === 0) return;
+    if (!visiblePosByIndex.has(currentPage)) return;
     scheduleProgressSync(activePageIndices, highestVisiblePage);
-  }, [manifest, prefsLoaded, totalPages, activePageIndices, highestVisiblePage, scheduleProgressSync]);
+  }, [
+    manifest,
+    prefsLoaded,
+    totalVisiblePages,
+    visiblePosByIndex,
+    currentPage,
+    activePageIndices,
+    highestVisiblePage,
+    scheduleProgressSync,
+  ]);
 
   // Auto-hide HUD when idle (stays visible while drawers/end card are open)
   const pokeHud = useCallback(
@@ -364,10 +461,10 @@ export function ReaderPage() {
     });
   }, []);
 
-  // Preload next 3 pages + previous 1 page (respecting active trim & width)
+  // Safeguard 4: preload next 3 and previous 1 visible pages (skipping hidden credit pages)
   const targetWidth = useMemo(() => pickFetchWidth(viewport.w), [viewport.w]);
   useEffect(() => {
-    if (!issueId || totalPages <= 1 || prefs.readingMode === 'scroll') return;
+    if (!issueId || totalVisiblePages <= 1 || prefs.readingMode === 'scroll') return;
     const widthForPreload =
       prefs.readingMode === 'panel'
         ? Math.min(2400, Math.max(targetWidth, 2000))
@@ -376,19 +473,21 @@ export function ReaderPage() {
           : targetWidth;
     const quality = prefs.readingMode === 'panel' ? 84 : 82;
 
-    const firstVisible = activePageIndices[0] ?? currentPage;
-    const lastVisible = activePageIndices[activePageIndices.length - 1] ?? currentPage;
-    const candidates = [
-      firstVisible - 1,
-      lastVisible + 1,
-      lastVisible + 2,
-      lastVisible + 3,
-    ].filter((idx) => idx >= 0 && idx < totalPages);
+    const firstRaw = activePageIndices[0] ?? currentPage;
+    const lastRaw = activePageIndices[activePageIndices.length - 1] ?? currentPage;
+    const firstPos = visiblePosByIndex.get(firstRaw);
+    const lastPos = visiblePosByIndex.get(lastRaw);
+    if (firstPos === undefined || lastPos === undefined) return;
 
-    const imgs = candidates.map((idx) => {
+    const candidatePositions = [firstPos - 1, lastPos + 1, lastPos + 2, lastPos + 3].filter(
+      (pos) => pos >= 0 && pos < totalVisiblePages
+    );
+
+    const imgs = candidatePositions.map((pos) => {
+      const rawIdx = visiblePages[pos]!.index;
       const img = new Image();
       img.decoding = 'async';
-      img.src = api.media.pageUrl(issueId, idx, widthForPreload, quality, prefs.autoTrim);
+      img.src = api.media.pageUrl(issueId, rawIdx, widthForPreload, quality, prefs.autoTrim);
       return img;
     });
 
@@ -397,7 +496,9 @@ export function ReaderPage() {
     };
   }, [
     issueId,
-    totalPages,
+    totalVisiblePages,
+    visiblePages,
+    visiblePosByIndex,
     prefs.readingMode,
     prefs.autoTrim,
     targetWidth,
@@ -409,17 +510,23 @@ export function ReaderPage() {
   // Navigation helpers
   const jumpToPage = useCallback(
     (pageIndex: number, enterFrom: 'start' | 'end' = 'start') => {
-      if (totalPages === 0) return;
-      const clamped = Math.max(0, Math.min(totalPages - 1, pageIndex));
+      if (totalRawPages === 0 || totalVisiblePages === 0) return;
+      const clampedRaw = Math.max(0, Math.min(totalRawPages - 1, pageIndex));
+      const target = snapToNearestVisiblePage(clampedRaw, visiblePages);
+      if (target !== clampedRaw && prefs.skipCreditPages) {
+        showToast('Skipped hidden credit page — disable Skip Credit Pages in Settings to view');
+      }
       setShowEndCard(false);
       setPanelEnterFrom(enterFrom);
-      setCurrentPage(clamped);
+      setCurrentPage(target);
       if (prefs.readingMode === 'scroll') {
-        setScrollJump({ pageIndex: clamped, token: Date.now() + Math.random() });
+        setScrollJump({ pageIndex: target, token: Date.now() + Math.random() });
       }
     },
-    [totalPages, prefs.readingMode]
+    [totalRawPages, totalVisiblePages, visiblePages, prefs.skipCreditPages, prefs.readingMode, showToast]
   );
+
+  const currentVisiblePos = visiblePosByIndex.get(activePageIndices[0] ?? currentPage) ?? 0;
 
   const goPrevUnit = useCallback(() => {
     setShowEndCard(false);
@@ -433,13 +540,13 @@ export function ReaderPage() {
         setCurrentPage(prevSlot.pages[0]!.index);
       } else if (manifest?.prevIssueId) {
         flushProgress(true);
-        navigate(`/read/${encodeURIComponent(manifest.prevIssueId)}`);
+        navigate(buildIssueUrl(manifest.prevIssueId));
       }
       return;
     }
     // scroll mode
-    if (currentPage > 0) {
-      jumpToPage(currentPage - 1);
+    if (currentVisiblePos > 0) {
+      jumpToPage(visiblePages[currentVisiblePos - 1]!.index);
     }
   }, [
     prefs.readingMode,
@@ -448,7 +555,9 @@ export function ReaderPage() {
     manifest?.prevIssueId,
     flushProgress,
     navigate,
-    currentPage,
+    buildIssueUrl,
+    currentVisiblePos,
+    visiblePages,
     jumpToPage,
   ]);
 
@@ -461,16 +570,16 @@ export function ReaderPage() {
       if (activeSpreadIndex < spreads.length - 1) {
         const nextSlot = spreads[activeSpreadIndex + 1]!;
         setCurrentPage(nextSlot.pages[0]!.index);
-      } else if (totalPages > 0) {
+      } else if (totalVisiblePages > 0) {
         flushProgress(false);
         setShowEndCard(true);
       }
       return;
     }
     // scroll mode
-    if (currentPage < totalPages - 1) {
-      jumpToPage(currentPage + 1);
-    } else if (totalPages > 0) {
+    if (currentVisiblePos < totalVisiblePages - 1) {
+      jumpToPage(visiblePages[currentVisiblePos + 1]!.index);
+    } else if (totalVisiblePages > 0) {
       flushProgress(false);
       setShowEndCard(true);
     }
@@ -478,31 +587,34 @@ export function ReaderPage() {
     prefs.readingMode,
     activeSpreadIndex,
     spreads,
-    totalPages,
+    totalVisiblePages,
     flushProgress,
-    currentPage,
+    currentVisiblePos,
+    visiblePages,
     jumpToPage,
   ]);
 
   const handlePanelPrevPage = useCallback(() => {
-    if (currentPage > 0) {
+    const pos = visiblePosByIndex.get(currentPage) ?? 0;
+    if (pos > 0) {
       setPanelEnterFrom('end');
-      setCurrentPage((p) => Math.max(0, p - 1));
+      setCurrentPage(visiblePages[pos - 1]!.index);
     } else if (manifest?.prevIssueId) {
       flushProgress(true);
-      navigate(`/read/${encodeURIComponent(manifest.prevIssueId)}`);
+      navigate(buildIssueUrl(manifest.prevIssueId));
     }
-  }, [currentPage, manifest?.prevIssueId, flushProgress, navigate]);
+  }, [visiblePosByIndex, currentPage, visiblePages, manifest?.prevIssueId, flushProgress, navigate, buildIssueUrl]);
 
   const handlePanelNextPage = useCallback(() => {
-    if (currentPage < totalPages - 1) {
+    const pos = visiblePosByIndex.get(currentPage) ?? 0;
+    if (pos < totalVisiblePages - 1) {
       setPanelEnterFrom('start');
-      setCurrentPage((p) => Math.min(totalPages - 1, p + 1));
-    } else if (totalPages > 0) {
+      setCurrentPage(visiblePages[pos + 1]!.index);
+    } else if (totalVisiblePages > 0) {
       flushProgress(false);
       setShowEndCard(true);
     }
-  }, [currentPage, totalPages, flushProgress]);
+  }, [visiblePosByIndex, currentPage, totalVisiblePages, visiblePages, flushProgress]);
 
   const handleScrollVisiblePage = useCallback((pageIdx: number) => {
     setCurrentPage((prev) => (prev === pageIdx ? prev : pageIdx));
@@ -516,12 +628,13 @@ export function ReaderPage() {
   );
 
   const handleToggleBookmark = useCallback(async () => {
-    if (!issueId || totalPages === 0) return;
+    if (!issueId || totalRawPages === 0) return;
     if (currentBookmark) {
       try {
         await api.reader.deleteBookmark(currentBookmark.id);
         setBookmarks((prev) => prev.filter((b) => b.id !== currentBookmark.id));
-        showToast(`Removed bookmark on page ${currentBookmark.pageIndex + 1}`);
+        const visPos = visiblePosByIndex.get(currentBookmark.pageIndex);
+        showToast(`Removed bookmark on page ${(visPos ?? currentBookmark.pageIndex) + 1}`);
       } catch {
         showToast('Unable to remove bookmark');
       }
@@ -535,11 +648,12 @@ export function ReaderPage() {
           (a, b) => a.pageIndex - b.pageIndex
         )
       );
-      showToast(`Bookmarked page ${bookmark.pageIndex + 1}`);
+      const visPos = visiblePosByIndex.get(bookmark.pageIndex);
+      showToast(`Bookmarked page ${(visPos ?? bookmark.pageIndex) + 1}`);
     } catch {
       showToast('Unable to save bookmark');
     }
-  }, [issueId, totalPages, currentBookmark, primaryPageIndex, showToast]);
+  }, [issueId, totalRawPages, currentBookmark, primaryPageIndex, visiblePosByIndex, showToast]);
 
   const handleDeleteBookmark = useCallback(
     async (bookmarkId: string) => {
@@ -643,7 +757,11 @@ export function ReaderPage() {
           void document.exitFullscreen().catch(() => undefined);
         } else if (manifest) {
           flushProgress(true);
-          navigate(`/series/${encodeURIComponent(manifest.series.id)}`);
+          navigate(
+            manifest.readingList
+              ? `/reading-lists/${encodeURIComponent(manifest.readingList.id)}`
+              : `/series/${encodeURIComponent(manifest.series.id)}`
+          );
         }
       }
     };
@@ -695,19 +813,34 @@ export function ReaderPage() {
     );
   }
 
+  const readingListCtx = manifest.readingList ?? null;
+  const backUrl = readingListCtx
+    ? `/reading-lists/${encodeURIComponent(readingListCtx.id)}`
+    : `/series/${encodeURIComponent(manifest.series.id)}`;
+  const backLabelShort = readingListCtx ? 'List' : 'Series';
+  const backLabelFull = readingListCtx ? 'Back to Reading List' : 'Back to Series';
+  const nextIssueUrl = manifest.nextIssueId ? buildIssueUrl(manifest.nextIssueId) : null;
+  const nextIssueLabel = readingListCtx?.nextLabel ?? null;
+
   const pageLabel =
     prefs.readingMode === 'fit'
-      ? formatSpreadLabel(activeSpread, totalPages)
-      : totalPages > 0
-        ? `${currentPage + 1} / ${totalPages}`
+      ? formatSpreadLabel(activeSpread, totalVisiblePages, visiblePosByIndex)
+      : totalVisiblePages > 0
+        ? `${currentVisiblePos + 1} / ${totalVisiblePages}`
         : '0 / 0';
 
   const canGoPrev =
     prefs.readingMode === 'fit'
       ? activeSpreadIndex > 0 || Boolean(manifest.prevIssueId)
-      : currentPage > 0 || Boolean(manifest.prevIssueId) || prefs.readingMode === 'panel';
-  const canGoNext = totalPages > 0;
-  const activeSinglePage = pages[Math.max(0, Math.min(totalPages - 1, currentPage))];
+      : currentVisiblePos > 0 || Boolean(manifest.prevIssueId) || prefs.readingMode === 'panel';
+  const canGoNext = totalVisiblePages > 0;
+  const activeSinglePage = visiblePages[currentVisiblePos];
+  const nextVisiblePageIndex =
+    currentVisiblePos + 1 < totalVisiblePages ? visiblePages[currentVisiblePos + 1]!.index : null;
+  const visibleBookmarkPositions = bookmarks.flatMap((bm) => {
+    const pos = visiblePosByIndex.get(bm.pageIndex);
+    return pos !== undefined ? [{ id: bm.id, position: pos }] : [];
+  });
 
   return (
     <div
@@ -721,7 +854,7 @@ export function ReaderPage() {
 
       {/* Main Reading Stage */}
       <div className="h-full w-full">
-        {totalPages === 0 ? (
+        {totalVisiblePages === 0 ? (
           <div className="flex h-full items-center justify-center text-sm text-ink-muted">
             This file contains no readable pages.
           </div>
@@ -744,7 +877,11 @@ export function ReaderPage() {
             issueNumberText={manifest.issue.issueNumberText}
             seriesId={manifest.series.id}
             nextIssueId={manifest.nextIssueId}
-            pages={pages}
+            nextIssueUrl={nextIssueUrl}
+            nextIssueLabel={nextIssueLabel}
+            backUrl={backUrl}
+            backLabel={backLabelFull}
+            pages={visiblePages}
             activePage={currentPage}
             jumpTarget={scrollJump}
             pageGap={prefs.scrollPageGap}
@@ -759,7 +896,8 @@ export function ReaderPage() {
             ref={smartPanelRef}
             issueId={issueId}
             page={activeSinglePage}
-            totalPages={totalPages}
+            totalPages={totalRawPages}
+            nextVisiblePageIndex={nextVisiblePageIndex}
             enterFrom={panelEnterFrom}
             showFullFirst={prefs.panelShowFullFirst}
             showFullLast={prefs.panelShowFullLast}
@@ -790,7 +928,7 @@ export function ReaderPage() {
       <ThumbnailFilmstrip
         open={filmstripOpen && hudVisible}
         issueId={issueId}
-        pages={pages}
+        pages={visiblePages}
         activePageIndices={activePageIndices}
         bookmarks={bookmarks}
         autoTrim={prefs.autoTrim}
@@ -809,13 +947,17 @@ export function ReaderPage() {
         seriesTitle={manifest.series.title}
         issueTitle={manifest.issue.title}
         issueNumberText={manifest.issue.issueNumberText}
+        backTo={backUrl}
+        backLabel={backLabelShort}
+        readingList={readingListCtx}
         readingMode={prefs.readingMode}
         pageLabel={pageLabel}
         stepHint={prefs.readingMode === 'panel' ? panelStepHint : null}
-        currentPage={primaryPageIndex}
-        totalPages={totalPages}
+        currentPage={currentVisiblePos}
+        totalPages={totalVisiblePages}
         isBookmarked={Boolean(currentBookmark)}
         bookmarks={bookmarks}
+        bookmarkPositions={visibleBookmarkPositions}
         filmstripOpen={filmstripOpen}
         isFullscreen={isFullscreen}
         canGoPrev={canGoPrev}
@@ -842,19 +984,26 @@ export function ReaderPage() {
           window.addEventListener('pointerup', release, { once: true });
           window.addEventListener('pointercancel', release, { once: true });
         }}
-        onScrubChange={(idx) => {
-          setCurrentPage(idx);
+        onScrubChange={(visPos) => {
+          const target = visiblePages[visPos]?.index;
+          if (target === undefined) return;
+          setCurrentPage(target);
           if (prefs.readingMode === 'scroll') {
-            setScrollJump({ pageIndex: idx, token: Date.now() + Math.random() });
+            setScrollJump({ pageIndex: target, token: Date.now() + Math.random() });
           }
         }}
-        onScrubEnd={(idx) => {
+        onScrubEnd={(visPos) => {
           isScrubbingRef.current = false;
-          jumpToPage(idx);
+          const target = visiblePages[visPos]?.index;
+          if (target === undefined) {
+            pokeHud(false);
+            return;
+          }
+          jumpToPage(target);
           const targetSlot =
-            prefs.readingMode === 'fit' ? spreads[findSpreadIndexForPage(spreads, idx)] : undefined;
-          const visible = targetSlot ? targetSlot.pages.map((p) => p.index) : [idx];
-          const highest = targetSlot ? getHighestPageIndex(targetSlot) : idx;
+            prefs.readingMode === 'fit' ? spreads[findSpreadIndexForPage(spreads, target)] : undefined;
+          const visible = targetSlot ? targetSlot.pages.map((p) => p.index) : [target];
+          const highest = targetSlot ? getHighestPageIndex(targetSlot) : target;
           scheduleProgressSync(visible, highest);
           pokeHud(false);
         }}
@@ -866,6 +1015,7 @@ export function ReaderPage() {
         prefs={prefs}
         mediaType={manifest.series.mediaType}
         spreadState={spreadState}
+        hiddenPageCount={hiddenPageCount}
         onUpdate={updatePrefs}
         onClose={() => setSettingsOpen(false)}
       />
@@ -878,8 +1028,13 @@ export function ReaderPage() {
           seriesId={manifest.series.id}
           seriesTitle={manifest.series.title}
           nextIssueId={manifest.nextIssueId}
+          nextIssueUrl={nextIssueUrl}
+          nextIssueLabel={nextIssueLabel}
+          backUrl={backUrl}
+          backLabel={backLabelFull}
+          readingList={readingListCtx}
           onDismiss={() => setShowEndCard(false)}
-          onRestart={() => jumpToPage(0, 'start')}
+          onRestart={() => jumpToPage(visiblePages[0]?.index ?? 0, 'start')}
         />
       )}
     </div>

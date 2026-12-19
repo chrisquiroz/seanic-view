@@ -3,11 +3,14 @@ import type {
   Bookmark,
   BrowseResponse,
   CreatedInviteResponse,
+  DuplicateCluster,
+  DuplicateScanStatus,
   HomeDashboardResponse,
   InviteCheckResponse,
   InviteToken,
   IssueDetailResponse,
   IssueManifestResponse,
+  IssueSearchResult,
   LibraryGridItem,
   LibraryRoot,
   LibraryViewMode,
@@ -19,13 +22,17 @@ import type {
   PagePanelsResponse,
   QuickShelfSummary,
   ReaderPreferences,
+  ReadingListDetailResponse,
+  ReadingListSummary,
   ReadingProgress,
+  RematchReadingListResponse,
   ScanStatus,
   SeriesDetailResponse,
   ShelfDetailResponse,
   ShelfMembership,
   ShelfSummary,
   ShelfType,
+  SkippedPageRule,
   SmartShelfRules,
   SurpriseResponse,
   TestMetadataProviderResponse,
@@ -178,6 +185,70 @@ export const api = {
     },
     getSeries: (id: string) => requestJson<SeriesDetailResponse>(`/api/library/series/${encodeURIComponent(id)}`),
     getIssue: (id: string) => requestJson<IssueDetailResponse>(`/api/library/issues/${encodeURIComponent(id)}`),
+    searchIssues: (q: string, limit = 25) => {
+      const search = new URLSearchParams();
+      search.set('q', q.trim());
+      search.set('limit', String(limit));
+      return requestJson<{ results: IssueSearchResult[] }>(`/api/library/issues/search?${search.toString()}`);
+    },
+  },
+  readingLists: {
+    list: () => requestJson<{ lists: ReadingListSummary[] }>('/api/reading-lists'),
+    create: (payload: { name: string; description?: string | null; isSharedWithAll?: boolean }) =>
+      requestJson<{ list: ReadingListSummary }>('/api/reading-lists', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    importCbl: (payload: {
+      xml: string;
+      fileName?: string;
+      name?: string;
+      description?: string | null;
+      isSharedWithAll?: boolean;
+    }) =>
+      requestJson<{ list: ReadingListSummary }>('/api/reading-lists/import-cbl', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    get: (id: string) => requestJson<ReadingListDetailResponse>(`/api/reading-lists/${encodeURIComponent(id)}`),
+    update: (
+      id: string,
+      payload: { name?: string; description?: string | null; isSharedWithAll?: boolean }
+    ) =>
+      requestJson<{ list: ReadingListSummary }>(`/api/reading-lists/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+    delete: (id: string) =>
+      requestJson<{ ok: boolean }>(`/api/reading-lists/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    addItem: (listId: string, issueId: string) =>
+      requestJson<{ itemId: string }>(`/api/reading-lists/${encodeURIComponent(listId)}/items`, {
+        method: 'POST',
+        body: JSON.stringify({ issueId }),
+      }),
+    linkItem: (listId: string, itemId: string, issueId: string | null) =>
+      requestJson<{ ok: boolean }>(
+        `/api/reading-lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(itemId)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ issueId }),
+        }
+      ),
+    removeItem: (listId: string, itemId: string) =>
+      requestJson<{ ok: boolean }>(
+        `/api/reading-lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(itemId)}`,
+        { method: 'DELETE' }
+      ),
+    reorder: (listId: string, itemIds: string[]) =>
+      requestJson<{ ok: boolean }>(`/api/reading-lists/${encodeURIComponent(listId)}/reorder`, {
+        method: 'PUT',
+        body: JSON.stringify({ itemIds }),
+      }),
+    rematch: (listId: string) =>
+      requestJson<RematchReadingListResponse>(
+        `/api/reading-lists/${encodeURIComponent(listId)}/rematch`,
+        { method: 'POST' }
+      ),
   },
   admin: {
     browseFs: (folderPath?: string | null) => {
@@ -235,10 +306,46 @@ export const api = {
         requestJson<MetadataMatchStatus>('/api/admin/metadata/cancel', { method: 'POST' }),
       getStatus: () => requestJson<MetadataMatchStatus>('/api/admin/metadata/status'),
     },
+    duplicates: {
+      startScan: () =>
+        requestJson<DuplicateScanStatus>('/api/admin/duplicates/scan', { method: 'POST' }),
+      cancelScan: () =>
+        requestJson<DuplicateScanStatus>('/api/admin/duplicates/cancel', { method: 'POST' }),
+      getStatus: () => requestJson<DuplicateScanStatus>('/api/admin/duplicates/status'),
+      getClusters: () =>
+        requestJson<{ clusters: DuplicateCluster[]; activeRules: SkippedPageRule[] }>(
+          '/api/admin/duplicates/clusters'
+        ),
+      createRule: (payload: {
+        dhash: string;
+        label: string;
+        sampleIssueId?: string | null;
+        samplePageIndex?: number | null;
+        hammingThreshold?: number;
+      }) =>
+        requestJson<{ rule: SkippedPageRule; affectedCount: number }>('/api/admin/duplicates/rules', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }),
+      deleteRule: (id: string) =>
+        requestJson<{ ok: boolean; id: string }>(
+          `/api/admin/duplicates/rules/${encodeURIComponent(id)}`,
+          { method: 'DELETE' }
+        ),
+      dismiss: (hashes: string[]) =>
+        requestJson<{ ok: boolean; dismissedCount: number }>('/api/admin/duplicates/dismiss', {
+          method: 'POST',
+          body: JSON.stringify({ hashes }),
+        }),
+    },
   },
   reader: {
-    getManifest: (issueId: string) =>
-      requestJson<IssueManifestResponse>(`/api/issues/${encodeURIComponent(issueId)}/manifest`),
+    getManifest: (issueId: string, listId?: string | null) => {
+      const qs = listId ? `?listId=${encodeURIComponent(listId)}` : '';
+      return requestJson<IssueManifestResponse>(
+        `/api/issues/${encodeURIComponent(issueId)}/manifest${qs}`
+      );
+    },
     getPanels: (issueId: string, pageIndex: number, trim = false) =>
       requestJson<PagePanelsResponse>(
         `/api/issues/${encodeURIComponent(issueId)}/pages/${pageIndex}/panels?trim=${trim ? 1 : 0}`

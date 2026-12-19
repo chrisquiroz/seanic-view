@@ -139,6 +139,68 @@ export class PdfAdapter implements ComicContainerAdapter {
     }
   }
 
+  public async extractPagesBatch(
+    filePath: string,
+    pages: IssuePageMeta[],
+    options?: ExtractPageOptions
+  ): Promise<Map<number, ExtractedPage>> {
+    const out = new Map<number, ExtractedPage>();
+    if (pages.length === 0) return out;
+    if (pages.length === 1) {
+      out.set(pages[0]!.index, await this.extractPage(filePath, pages[0]!, options));
+      return out;
+    }
+
+    const targetWidth =
+      options?.targetWidth && options.targetWidth > 0 ? options.targetWidth : DEFAULT_TARGET_WIDTH;
+
+    let fileData: Buffer | null = await fs.readFile(filePath);
+    const doc = mupdf.Document.openDocument(fileData, 'application/pdf');
+    fileData = null;
+    try {
+      if (doc.needsPassword()) {
+        throw new Error('PDF is password-protected');
+      }
+      const pageCount = doc.countPages();
+      for (const pageMeta of pages) {
+        if (pageMeta.index < 0 || pageMeta.index >= pageCount) continue;
+        const page = doc.loadPage(pageMeta.index);
+        try {
+          const [x0, y0, x1, y1] = page.getBounds();
+          const scale = computeRenderScale(x1 - x0, y1 - y0, targetWidth);
+          const pixmap = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false, true);
+          try {
+            const width = pixmap.getWidth();
+            const height = pixmap.getHeight();
+            const channels = pixmap.getNumberOfComponents();
+            const stride = pixmap.getStride();
+            if ((channels === 3 || channels === 4) && stride === width * channels) {
+              out.set(pageMeta.index, {
+                buffer: Buffer.from(pixmap.getPixels()),
+                isEncodedImage: false,
+                rawWidth: width,
+                rawHeight: height,
+                rawChannels: channels,
+              });
+            } else {
+              out.set(pageMeta.index, {
+                buffer: Buffer.from(pixmap.asPNG()),
+                isEncodedImage: true,
+              });
+            }
+          } finally {
+            pixmap.destroy();
+          }
+        } finally {
+          page.destroy();
+        }
+      }
+      return out;
+    } finally {
+      doc.destroy();
+    }
+  }
+
   public async probePageDimensions(filePath: string, pages: IssuePageMeta[]): Promise<IssuePageMeta[]> {
     if (pages.length === 0 || pages.every((p) => p.width && p.height)) {
       return pages;

@@ -11,7 +11,7 @@ import { probePageDimensionsForFile } from '../scanner/adapters/index.js';
 
 const inFlightProbes = new Map<string, Promise<IssuePageMeta[]>>();
 
-function toManifestPages(pages: IssuePageMeta[]): ManifestPage[] {
+function toManifestPages(pages: IssuePageMeta[], skippedSet?: Set<number>): ManifestPage[] {
   return pages.map((p) => {
     const width = typeof p.width === 'number' && p.width > 0 ? p.width : null;
     const height = typeof p.height === 'number' && p.height > 0 ? p.height : null;
@@ -21,11 +21,15 @@ function toManifestPages(pages: IssuePageMeta[]): ManifestPage[] {
       width,
       height,
       isWideSpread: isWideSpreadDimensions(width, height),
+      isSkipped: Boolean(skippedSet?.has(p.index)),
     };
   });
 }
 
-export async function getOrProbeManifestPages(issueRow: IssueRow): Promise<ManifestPage[]> {
+export async function getOrProbeManifestPages(
+  issueRow: IssueRow,
+  skippedSet?: Set<number>
+): Promise<ManifestPage[]> {
   const pages = parsePagesJson(issueRow.pagesJson);
   if (pages.length === 0) return [];
 
@@ -38,7 +42,7 @@ export async function getOrProbeManifestPages(issueRow: IssueRow): Promise<Manif
         .where(eq(issues.id, issueRow.id))
         .catch(() => undefined);
     }
-    return toManifestPages(pages);
+    return toManifestPages(pages, skippedSet);
   }
 
   let pending = inFlightProbes.get(issueRow.id);
@@ -66,5 +70,5 @@ export async function getOrProbeManifestPages(issueRow: IssueRow): Promise<Manif
   }
 
   const resolved = await pending;
-  return toManifestPages(resolved);
+  return toManifestPages(resolved, skippedSet);
 }

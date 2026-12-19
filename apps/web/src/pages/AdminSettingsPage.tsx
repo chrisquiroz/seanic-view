@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CreatedInviteResponse, InviteToken, LibraryRoot, ScanStatus } from '@seanic-view/shared';
+import { DuplicatePagesSection } from '../components/DuplicatePagesSection';
 import { FolderBrowserModal } from '../components/FolderBrowserModal';
 import { MetadataSettingsSection } from '../components/MetadataSettingsSection';
 import { ScanProgressBanner } from '../components/ScanProgressBanner';
@@ -327,6 +328,9 @@ export function AdminSettingsPage() {
 
       {/* Metadata Scraper */}
       <MetadataSettingsSection />
+
+      {/* Duplicate Credit-Page Detector */}
+      <DuplicatePagesSection />
 
       {/* Invite Links */}
       <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">

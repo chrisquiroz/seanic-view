@@ -389,6 +389,63 @@ libraryRouter.get('/series/:id', async (req, res) => {
   });
 });
 
+// Must be registered BEFORE /issues/:id
+libraryRouter.get('/issues/search', async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const rawLimit = Number.parseInt(String(req.query.limit ?? '25'), 10);
+  const limit = Number.isFinite(rawLimit) && rawLimit >= 1 && rawLimit <= 50 ? rawLimit : 25;
+
+  if (!q) {
+    res.json({ results: [] });
+    return;
+  }
+
+  const pattern = `%${escapeSqlLike(q.toLowerCase())}%`;
+  const rows = await db
+    .select({
+      issue: LIGHT_ISSUE_SELECT,
+      series: {
+        id: series.id,
+        title: series.title,
+        mediaType: series.mediaType,
+        franchiseGroup: series.franchiseGroup,
+        publisher: series.publisher,
+      },
+    })
+    .from(issues)
+    .innerJoin(series, eq(issues.seriesId, series.id))
+    .where(
+      or(
+        sql`lower(${series.title}) LIKE ${pattern} ESCAPE '\\'`,
+        sql`lower(${issues.title}) LIKE ${pattern} ESCAPE '\\'`,
+        sql`lower(${issues.fileName}) LIKE ${pattern} ESCAPE '\\'`,
+        sql`lower(coalesce(${issues.issueNumberText}, '')) LIKE ${pattern} ESCAPE '\\'`,
+        sql`lower(${series.title} || ' ' || coalesce(${issues.issueNumberText}, '')) LIKE ${pattern} ESCAPE '\\'`,
+        sql`lower(${series.title} || ' #' || coalesce(${issues.issueNumberText}, '')) LIKE ${pattern} ESCAPE '\\'`
+      )
+    )
+    .limit(limit * 2);
+
+  rows.sort((a, b) => {
+    const sCmp = compareNatural(a.series.title, b.series.title);
+    if (sCmp !== 0) return sCmp;
+    return compareIssues(a.issue, b.issue);
+  });
+
+  res.json({
+    results: rows.slice(0, limit).map((r) => ({
+      issue: toIssueDto(r.issue),
+      series: {
+        id: r.series.id,
+        title: r.series.title,
+        mediaType: r.series.mediaType,
+        franchiseGroup: r.series.franchiseGroup ?? null,
+        publisher: r.series.publisher ?? null,
+      },
+    })),
+  });
+});
+
 libraryRouter.get('/issues/:id', async (req, res) => {
   const id = getParam(req.params.id, 'id');
 

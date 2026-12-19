@@ -3,6 +3,7 @@ import type { IssuePageMeta } from '@seanic-view/shared';
 import { ensureRuntimeDirs, tmpCacheDir } from '../../config.js';
 import {
   detectNativeCbrTool,
+  nativeExtractMultipleEntries,
   nativeExtractSingleEntry,
   nativeInspectCbr,
   nativeProbePageDimensions,
@@ -327,6 +328,44 @@ export class CbrAdapter implements ComicContainerAdapter {
       { timeoutMs: OP_TIMEOUT_MS }
     );
     return { buffer: Buffer.from(res.buffer), isEncodedImage: true };
+  }
+
+  public async extractPagesBatch(
+    filePath: string,
+    pages: IssuePageMeta[]
+  ): Promise<Map<number, ExtractedPage>> {
+    const out = new Map<number, ExtractedPage>();
+    if (pages.length === 0) return out;
+    if (pages.length === 1) {
+      out.set(pages[0]!.index, await this.extractPage(filePath, pages[0]!));
+      return out;
+    }
+
+    const tool = resolveNativeTool();
+    if (tool) {
+      try {
+        const rawMap = await nativeExtractMultipleEntries(tool, filePath, pages);
+        for (const [idx, buf] of rawMap.entries()) {
+          out.set(idx, { buffer: buf, isEncodedImage: true });
+        }
+        return out;
+      } catch (err) {
+        if (getBackendPreference() === 'native') throw err;
+        console.warn(
+          `[cbr] Native ${tool.kind} batch extract failed for ${filePath}; falling back to WASM worker:`,
+          (err as Error).message
+        );
+      }
+    }
+
+    const res = await workerClient.run<Extract<CbrWorkerResponse, { ok: true; op: 'extractBatch' }>>(
+      (id) => ({ id, op: 'extractBatch', filePath, pages }),
+      { timeoutMs: PROBE_TIMEOUT_MS, recycleAfter: pages.length >= 6 }
+    );
+    for (const item of res.items) {
+      out.set(item.index, { buffer: Buffer.from(item.buffer), isEncodedImage: true });
+    }
+    return out;
   }
 
   public async probePageDimensions(filePath: string, pages: IssuePageMeta[]): Promise<IssuePageMeta[]> {

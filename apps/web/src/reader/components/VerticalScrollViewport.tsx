@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ManifestPage } from '@seanic-view/shared';
 import { api, formatIssueNumber } from '../../lib/api';
@@ -10,6 +10,10 @@ interface VerticalScrollViewportProps {
   issueNumberText: string | null;
   seriesId: string;
   nextIssueId: string | null;
+  nextIssueUrl?: string | null;
+  nextIssueLabel?: string | null;
+  backUrl?: string;
+  backLabel?: string;
   pages: ManifestPage[];
   activePage: number;
   jumpTarget: { pageIndex: number; token: number } | null;
@@ -29,6 +33,10 @@ export function VerticalScrollViewport({
   issueNumberText,
   seriesId,
   nextIssueId,
+  nextIssueUrl,
+  nextIssueLabel,
+  backUrl,
+  backLabel,
   pages,
   activePage,
   jumpTarget,
@@ -57,18 +65,26 @@ export function VerticalScrollViewport({
     initialScrolledRef.current = false;
   }, [issueId, autoTrim]);
 
+  const visiblePosByIndex = useMemo(() => {
+    const map = new Map<number, number>();
+    pages.forEach((p, idx) => map.set(p.index, idx));
+    return map;
+  }, [pages]);
+  const activeVisiblePos = visiblePosByIndex.get(mountedMaxRadiusPage) ?? 0;
+  const firstVisiblePageIndex = pages[0]?.index ?? 0;
+
   // Initial scroll to resumed page on mount
   useEffect(() => {
     if (initialScrolledRef.current) return;
     initialScrolledRef.current = true;
-    if (activePage > 0) {
+    if (activePage !== firstVisiblePageIndex) {
       const target = itemRefs.current.get(activePage);
       if (target) {
         suppressObserverUntilRef.current = Date.now() + 500;
         target.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' });
       }
     }
-  }, [activePage, pages.length]);
+  }, [activePage, firstVisiblePageIndex, pages.length]);
 
   // Programmatic jump from scrubber / filmstrip / bookmark
   useEffect(() => {
@@ -123,7 +139,7 @@ export function VerticalScrollViewport({
     }
 
     return () => observer.disconnect();
-  }, [pages.length, onVisiblePageChange]);
+  }, [pages, onVisiblePageChange]);
 
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const issueNum = formatIssueNumber(issueNumberText);
@@ -152,9 +168,9 @@ export function VerticalScrollViewport({
           pageGap ? 'gap-2.5 sm:gap-3.5' : 'gap-0'
         }`}
       >
-        {pages.map((page) => {
+        {pages.map((page, visiblePos) => {
           const shouldMount =
-            Math.abs(page.index - mountedMaxRadiusPage) <= MOUNT_WINDOW || loadedPages.has(page.index);
+            Math.abs(visiblePos - activeVisiblePos) <= MOUNT_WINDOW || loadedPages.has(page.index);
           const isLoaded = loadedPages.has(page.index);
           const aspect = page.width && page.height ? `${page.width} / ${page.height}` : '2 / 3';
 
@@ -172,13 +188,13 @@ export function VerticalScrollViewport({
               {!isLoaded && (
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-ink-subtle">
                   {shouldMount && <Loader2 className="h-5 w-5 animate-spin text-accent/80" />}
-                  <span className="text-[11px] font-medium tabular-nums">Page {page.index + 1}</span>
+                  <span className="text-[11px] font-medium tabular-nums">Page {visiblePos + 1}</span>
                 </div>
               )}
               {shouldMount && (
                 <img
                   src={api.media.pageUrl(issueId, page.index, targetWidth, 82, autoTrim)}
-                  alt={`Page ${page.index + 1}`}
+                  alt={`Page ${visiblePos + 1}`}
                   loading="lazy"
                   decoding="async"
                   draggable={false}
@@ -213,19 +229,21 @@ export function VerticalScrollViewport({
             </h3>
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-center">
               <Link
-                to={`/series/${encodeURIComponent(seriesId)}`}
+                to={backUrl ?? `/series/${encodeURIComponent(seriesId)}`}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-obsidian px-4 py-2.5 text-xs font-semibold text-ink hover:bg-card-hover"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Back to Series
+                {backLabel ?? 'Back to Series'}
               </Link>
-              {nextIssueId && (
+              {(nextIssueUrl ?? (nextIssueId ? `/read/${encodeURIComponent(nextIssueId)}` : null)) && (
                 <Link
-                  to={`/read/${encodeURIComponent(nextIssueId)}`}
+                  to={nextIssueUrl ?? `/read/${encodeURIComponent(nextIssueId!)}`}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
                 >
-                  Next Issue
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <span className="max-w-[180px] truncate">
+                    {nextIssueLabel ? `Next: ${nextIssueLabel}` : 'Next Issue'}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                 </Link>
               )}
             </div>

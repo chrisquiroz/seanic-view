@@ -90,6 +90,24 @@ export async function extractPageFromFile(
   return ADAPTERS[format].extractPage(filePath, page, options);
 }
 
+export async function extractPagesBatchFromFile(
+  filePath: string,
+  pages: IssuePageMeta[],
+  options?: ExtractPageOptions,
+  knownFormat?: DetectedFormat
+): Promise<Map<number, ExtractedPage>> {
+  const format = knownFormat ?? (await detectContainerFormat(filePath));
+  const adapter = ADAPTERS[format];
+  if (adapter.extractPagesBatch) {
+    return adapter.extractPagesBatch(filePath, pages, options);
+  }
+  const out = new Map<number, ExtractedPage>();
+  for (const page of pages) {
+    out.set(page.index, await adapter.extractPage(filePath, page, options));
+  }
+  return out;
+}
+
 export { getCbrDiagnostics, shutdownCbrWorker } from './cbrAdapter.js';
 
 export async function probePageDimensionsForFile(

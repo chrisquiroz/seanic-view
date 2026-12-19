@@ -13,6 +13,7 @@ interface ReaderSettingsDrawerProps {
   prefs: ReaderPreferences;
   mediaType: MediaType;
   spreadState: EffectiveSpreadState;
+  hiddenPageCount?: number;
   onUpdate: (patch: Partial<ReaderPreferences>) => void;
   onClose: () => void;
 }
@@ -71,6 +72,7 @@ export function ReaderSettingsDrawer({
   prefs,
   mediaType,
   spreadState,
+  hiddenPageCount = 0,
   onUpdate,
   onClose,
 }: ReaderSettingsDrawerProps) {
@@ -221,6 +223,18 @@ export function ReaderSettingsDrawer({
               hint="Crops uniform outer scanner borders on the fly"
               checked={prefs.autoTrim}
               onChange={(autoTrim) => onUpdate({ autoTrim })}
+            />
+            <ToggleRow
+              label="Skip Credit Pages"
+              hint={
+                hiddenPageCount > 0
+                  ? prefs.skipCreditPages
+                    ? `${hiddenPageCount} credit ${hiddenPageCount === 1 ? 'page' : 'pages'} hidden in this issue`
+                    : `${hiddenPageCount} credit ${hiddenPageCount === 1 ? 'page' : 'pages'} detected (shown)`
+                  : 'Hide admin-flagged scan-group credit pages'
+              }
+              checked={prefs.skipCreditPages}
+              onChange={(skipCreditPages) => onUpdate({ skipCreditPages })}
             />
           </section>
 

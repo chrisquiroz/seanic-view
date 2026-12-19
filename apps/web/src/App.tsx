@@ -6,6 +6,8 @@ import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { LoginPage } from './pages/LoginPage';
 import { ReaderPage } from './pages/ReaderPage';
+import { ReadingListDetailPage } from './pages/ReadingListDetailPage';
+import { ReadingListsPage } from './pages/ReadingListsPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SeriesDetailPage } from './pages/SeriesDetailPage';
 import { SetupPage } from './pages/SetupPage';
@@ -74,6 +76,8 @@ export function App() {
           <Route path="/shelves/quick/favorites" element={<ShelfDetailPage quickKind="favorites" />} />
           <Route path="/shelves/quick/want-to-read" element={<ShelfDetailPage quickKind="want-to-read" />} />
           <Route path="/shelves/:id" element={<ShelfDetailPage />} />
+          <Route path="/reading-lists" element={<ReadingListsPage />} />
+          <Route path="/reading-lists/:id" element={<ReadingListDetailPage />} />
           <Route path="/series/:id" element={<SeriesDetailPage />} />
           <Route path="/admin" element={<RequireAdminRoute />} />
         </Route>

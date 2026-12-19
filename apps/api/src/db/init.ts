@@ -197,6 +197,69 @@ const INIT_STATEMENTS: string[] = [
     value TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS reading_lists (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    description TEXT,
+    is_shared_with_all INTEGER NOT NULL DEFAULT 0,
+    source_file_name TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_reading_lists_user ON reading_lists(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_reading_lists_shared ON reading_lists(is_shared_with_all)`,
+  `CREATE TABLE IF NOT EXISTS reading_list_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    reading_list_id TEXT NOT NULL REFERENCES reading_lists(id) ON DELETE CASCADE,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    issue_id TEXT REFERENCES issues(id) ON DELETE SET NULL,
+    cbl_series TEXT,
+    cbl_number TEXT,
+    cbl_volume INTEGER,
+    cbl_year INTEGER,
+    cbl_external_source TEXT,
+    cbl_external_issue_id TEXT,
+    match_status TEXT NOT NULL CHECK (match_status IN ('MATCHED', 'MISSING')),
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_reading_list_items_list ON reading_list_items(reading_list_id, sort_order)`,
+  `CREATE INDEX IF NOT EXISTS idx_reading_list_items_issue ON reading_list_items(issue_id)`,
+  `CREATE TABLE IF NOT EXISTS page_hashes (
+    id TEXT PRIMARY KEY NOT NULL,
+    issue_id TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+    page_index INTEGER NOT NULL,
+    file_mtime_ms INTEGER NOT NULL,
+    dhash TEXT NOT NULL,
+    edge TEXT NOT NULL CHECK (edge IN ('FRONT', 'BACK')),
+    is_blank INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_page_hashes_unique ON page_hashes(issue_id, page_index, file_mtime_ms)`,
+  `CREATE INDEX IF NOT EXISTS idx_page_hashes_dhash ON page_hashes(dhash)`,
+  `CREATE INDEX IF NOT EXISTS idx_page_hashes_issue ON page_hashes(issue_id)`,
+  `CREATE TABLE IF NOT EXISTS skipped_page_rules (
+    id TEXT PRIMARY KEY NOT NULL,
+    dhash TEXT NOT NULL UNIQUE,
+    label TEXT NOT NULL,
+    sample_issue_id TEXT REFERENCES issues(id) ON DELETE SET NULL,
+    sample_page_index INTEGER,
+    hamming_threshold INTEGER NOT NULL DEFAULT 4,
+    created_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS dismissed_duplicate_hashes (
+    dhash TEXT PRIMARY KEY NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS issue_skipped_pages (
+    id TEXT PRIMARY KEY NOT NULL,
+    issue_id TEXT NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+    page_index INTEGER NOT NULL,
+    rule_id TEXT NOT NULL REFERENCES skipped_page_rules(id) ON DELETE CASCADE
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_issue_skipped_pages_unique ON issue_skipped_pages(issue_id, page_index)`,
+  `CREATE INDEX IF NOT EXISTS idx_issue_skipped_pages_rule ON issue_skipped_pages(rule_id)`,
 ];
 
 async function ensureColumn(tableName: string, columnName: string, definitionSql: string): Promise<boolean> {
@@ -234,4 +297,7 @@ export async function initializeDatabase(): Promise<void> {
   await sqliteClient.execute(
     `CREATE INDEX IF NOT EXISTS idx_issues_metadata_matched ON issues(metadata_matched_at)`
   );
+
+  // Ensure is_blank exists if an earlier dev DB had page_hashes without it
+  await ensureColumn('page_hashes', 'is_blank', 'INTEGER NOT NULL DEFAULT 0');
 }

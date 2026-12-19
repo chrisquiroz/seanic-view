@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Columns2,
   GalleryHorizontalEnd,
+  ListOrdered,
   Maximize2,
   Minimize2,
   ScanEye,
@@ -12,7 +13,7 @@ import {
   Settings2,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { Bookmark, ReadingMode } from '@seanic-view/shared';
+import type { Bookmark, ReadingListContext, ReadingMode } from '@seanic-view/shared';
 import { formatIssueNumber } from '../../lib/api';
 
 interface ReaderHudProps {
@@ -21,6 +22,9 @@ interface ReaderHudProps {
   seriesTitle: string;
   issueTitle: string;
   issueNumberText: string | null;
+  backTo?: string;
+  backLabel?: string;
+  readingList?: ReadingListContext | null;
   readingMode: ReadingMode;
   pageLabel: string;
   stepHint?: string | null;
@@ -28,6 +32,7 @@ interface ReaderHudProps {
   totalPages: number;
   isBookmarked: boolean;
   bookmarks: Bookmark[];
+  bookmarkPositions?: Array<{ id: string; position: number }>;
   filmstripOpen: boolean;
   isFullscreen: boolean;
   canGoPrev: boolean;
@@ -56,6 +61,9 @@ export function ReaderHud({
   seriesTitle,
   issueTitle,
   issueNumberText,
+  backTo,
+  backLabel,
+  readingList,
   readingMode,
   pageLabel,
   stepHint,
@@ -63,6 +71,7 @@ export function ReaderHud({
   totalPages,
   isBookmarked,
   bookmarks,
+  bookmarkPositions,
   filmstripOpen,
   isFullscreen,
   canGoPrev,
@@ -80,6 +89,10 @@ export function ReaderHud({
 }: ReaderHudProps) {
   const issueNum = formatIssueNumber(issueNumberText);
   const maxPage = Math.max(0, totalPages - 1);
+  const resolvedBackTo = backTo ?? `/series/${encodeURIComponent(seriesId)}`;
+  const resolvedBackLabel = backLabel ?? 'Series';
+  const markers =
+    bookmarkPositions ?? bookmarks.map((bm) => ({ id: bm.id, position: bm.pageIndex }));
 
   return (
     <>
@@ -93,19 +106,35 @@ export function ReaderHud({
         {/* Left: Back & Title */}
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <Link
-            to={`/series/${encodeURIComponent(seriesId)}`}
-            aria-label="Back to series"
+            to={resolvedBackTo}
+            aria-label={`Back to ${resolvedBackLabel.toLowerCase()}`}
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-obsidian/80 px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span className="hidden md:inline">Series</span>
+            <span className="hidden md:inline">{resolvedBackLabel}</span>
           </Link>
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-ink sm:text-sm">
               {issueTitle}
               {issueNum ? <span className="ml-1.5 text-accent-hover">{issueNum}</span> : null}
             </p>
-            <p className="hidden truncate text-[11px] text-ink-subtle sm:block">{seriesTitle}</p>
+            <div className="hidden items-center gap-1.5 text-[11px] text-ink-subtle sm:flex">
+              <span className="truncate">{seriesTitle}</span>
+              {readingList && (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-accent/30 bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent-hover">
+                  <ListOrdered className="h-2.5 w-2.5" />
+                  <span className="max-w-[140px] truncate">{readingList.name}</span>
+                  <span className="tabular-nums">
+                    • {readingList.position} / {readingList.totalMatched}
+                  </span>
+                </span>
+              )}
+            </div>
+            {readingList && (
+              <p className="truncate text-[10px] font-medium text-accent-hover sm:hidden">
+                {readingList.name} • {readingList.position}/{readingList.totalMatched}
+              </p>
+            )}
           </div>
         </div>
 
@@ -205,13 +234,13 @@ export function ReaderHud({
 
         {/* Scrubber with bookmark dots */}
         <div className="relative flex min-w-0 flex-1 items-center py-2">
-          {maxPage > 0 && bookmarks.length > 0 && (
+          {maxPage > 0 && markers.length > 0 && (
             <div className="pointer-events-none absolute inset-x-2 top-1/2 -translate-y-1/2">
-              {bookmarks.map((bm) => (
+              {markers.map((bm) => (
                 <span
                   key={bm.id}
                   className="absolute top-1/2 h-2 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-400"
-                  style={{ left: `${(bm.pageIndex / maxPage) * 100}%` }}
+                  style={{ left: `${(Math.max(0, Math.min(maxPage, bm.position)) / maxPage) * 100}%` }}
                 />
               ))}
             </div>

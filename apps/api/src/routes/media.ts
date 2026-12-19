@@ -6,7 +6,7 @@ import { requireAuth } from '../auth/middleware.js';
 import { coversCacheDir } from '../config.js';
 import { db } from '../db/index.js';
 import { parsePagesJson, toBookmarkDto, toIssueDto, toProgressDto } from '../db/mappers.js';
-import { bookmarks, issues, readingProgress, series } from '../db/schema.js';
+import { bookmarks, issues, issueSkippedPages, readingProgress, series } from '../db/schema.js';
 import { getOrProbeManifestPages } from '../services/manifestService.js';
 import {
   buildPageCacheKey,
@@ -18,6 +18,7 @@ import {
 import { getOrDetectPagePanels } from '../services/panelDetectionService.js';
 import { getParam, HttpError } from '../utils/http.js';
 import { findSiblingIssueNavigation } from './library.js';
+import { resolveReadingListNavigation } from './readingLists.js';
 
 export const mediaRouter = Router();
 
@@ -93,9 +94,15 @@ mediaRouter.get('/:id/manifest', async (req, res) => {
   }
 
   const userId = req.user!.id;
-  const [pages, nav, progressRows, bookmarkRows] = await Promise.all([
-    getOrProbeManifestPages(issueRow),
+  const listId = typeof req.query.listId === 'string' && req.query.listId.trim() ? req.query.listId.trim() : null;
+
+  const [skippedRows, seriesNav, listNav, progressRows, bookmarkRows] = await Promise.all([
+    db
+      .select({ pageIndex: issueSkippedPages.pageIndex })
+      .from(issueSkippedPages)
+      .where(eq(issueSkippedPages.issueId, issueRow.id)),
     findSiblingIssueNavigation(seriesRow.id, issueRow.id),
+    listId ? resolveReadingListNavigation(listId, issueRow.id, userId) : Promise.resolve(null),
     db
       .select()
       .from(readingProgress)
@@ -108,7 +115,12 @@ mediaRouter.get('/:id/manifest', async (req, res) => {
       .orderBy(asc(bookmarks.pageIndex)),
   ]);
 
+  const skippedSet = new Set(skippedRows.map((r) => r.pageIndex));
+  const pages = await getOrProbeManifestPages(issueRow, skippedSet);
+
   const progress = progressRows[0] ? toProgressDto(progressRows[0]) : null;
+  const prevIssueId = listNav ? listNav.prevIssueId : seriesNav.prevIssueId;
+  const nextIssueId = listNav ? listNav.nextIssueId : seriesNav.nextIssueId;
 
   res.json({
     issue: { ...toIssueDto(issueRow), progress },
@@ -118,8 +130,9 @@ mediaRouter.get('/:id/manifest', async (req, res) => {
       mediaType: seriesRow.mediaType,
       franchiseGroup: seriesRow.franchiseGroup ?? null,
     },
-    prevIssueId: nav.prevIssueId,
-    nextIssueId: nav.nextIssueId,
+    prevIssueId,
+    nextIssueId,
+    readingList: listNav?.readingList ?? null,
     pages,
     progress,
     bookmarks: bookmarkRows.map(toBookmarkDto),

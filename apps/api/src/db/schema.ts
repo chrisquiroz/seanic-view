@@ -290,6 +290,105 @@ export const appSettings = sqliteTable('app_settings', {
   updatedAt: integer('updated_at').notNull(),
 });
 
+export const readingLists = sqliteTable(
+  'reading_lists',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description'),
+    isSharedWithAll: integer('is_shared_with_all', { mode: 'boolean' }).notNull().default(false),
+    sourceFileName: text('source_file_name'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_reading_lists_user').on(table.userId),
+    index('idx_reading_lists_shared').on(table.isSharedWithAll),
+  ]
+);
+
+export const readingListItems = sqliteTable(
+  'reading_list_items',
+  {
+    id: text('id').primaryKey(),
+    readingListId: text('reading_list_id')
+      .notNull()
+      .references(() => readingLists.id, { onDelete: 'cascade' }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    issueId: text('issue_id').references(() => issues.id, { onDelete: 'set null' }),
+    cblSeries: text('cbl_series'),
+    cblNumber: text('cbl_number'),
+    cblVolume: integer('cbl_volume'),
+    cblYear: integer('cbl_year'),
+    cblExternalSource: text('cbl_external_source'),
+    cblExternalIssueId: text('cbl_external_issue_id'),
+    matchStatus: text('match_status', { enum: ['MATCHED', 'MISSING'] }).notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_reading_list_items_list').on(table.readingListId, table.sortOrder),
+    index('idx_reading_list_items_issue').on(table.issueId),
+  ]
+);
+
+export const pageHashes = sqliteTable(
+  'page_hashes',
+  {
+    id: text('id').primaryKey(),
+    issueId: text('issue_id')
+      .notNull()
+      .references(() => issues.id, { onDelete: 'cascade' }),
+    pageIndex: integer('page_index').notNull(),
+    fileMtimeMs: integer('file_mtime_ms').notNull(),
+    dhash: text('dhash').notNull(),
+    edge: text('edge', { enum: ['FRONT', 'BACK'] }).notNull(),
+    isBlank: integer('is_blank', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_page_hashes_unique').on(table.issueId, table.pageIndex, table.fileMtimeMs),
+    index('idx_page_hashes_dhash').on(table.dhash),
+    index('idx_page_hashes_issue').on(table.issueId),
+  ]
+);
+
+export const skippedPageRules = sqliteTable('skipped_page_rules', {
+  id: text('id').primaryKey(),
+  dhash: text('dhash').notNull().unique(),
+  label: text('label').notNull(),
+  sampleIssueId: text('sample_issue_id').references(() => issues.id, { onDelete: 'set null' }),
+  samplePageIndex: integer('sample_page_index'),
+  hammingThreshold: integer('hamming_threshold').notNull().default(4),
+  createdByUserId: text('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const dismissedDuplicateHashes = sqliteTable('dismissed_duplicate_hashes', {
+  dhash: text('dhash').primaryKey(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const issueSkippedPages = sqliteTable(
+  'issue_skipped_pages',
+  {
+    id: text('id').primaryKey(),
+    issueId: text('issue_id')
+      .notNull()
+      .references(() => issues.id, { onDelete: 'cascade' }),
+    pageIndex: integer('page_index').notNull(),
+    ruleId: text('rule_id')
+      .notNull()
+      .references(() => skippedPageRules.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    uniqueIndex('idx_issue_skipped_pages_unique').on(table.issueId, table.pageIndex),
+    index('idx_issue_skipped_pages_rule').on(table.ruleId),
+  ]
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type LibraryRootRow = typeof libraryRoots.$inferSelect;
 export type SeriesRow = typeof series.$inferSelect;
@@ -300,3 +399,7 @@ export type UserSeriesMetaRow = typeof userSeriesMeta.$inferSelect;
 export type UserIssueMetaRow = typeof userIssueMeta.$inferSelect;
 export type UserCollectionRow = typeof userCollections.$inferSelect;
 export type UserCollectionItemRow = typeof userCollectionItems.$inferSelect;
+export type ReadingListRow = typeof readingLists.$inferSelect;
+export type ReadingListItemRow = typeof readingListItems.$inferSelect;
+export type PageHashRow = typeof pageHashes.$inferSelect;
+export type SkippedPageRuleRow = typeof skippedPageRules.$inferSelect;

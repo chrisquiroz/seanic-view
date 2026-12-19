@@ -3,6 +3,7 @@ import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { webDistDir } from './config.js';
+import { adminDuplicatesRouter } from './routes/adminDuplicates.js';
 import { adminFsRouter } from './routes/adminFs.js';
 import { adminInvitesRouter } from './routes/adminInvites.js';
 import { adminLibrariesRouter } from './routes/adminLibraries.js';
@@ -14,6 +15,7 @@ import { libraryRouter } from './routes/library.js';
 import { mediaRouter } from './routes/media.js';
 import { preferencesRouter } from './routes/preferences.js';
 import { bookmarksRouter, issueProgressRouter } from './routes/progress.js';
+import { readingListsRouter } from './routes/readingLists.js';
 import { shelvesRouter } from './routes/shelves.js';
 import { HttpError, sendError } from './utils/http.js';
 
@@ -31,6 +33,8 @@ export function createApp(): express.Express {
     next();
   });
 
+  // Allow larger .cbl XML import payloads before the global JSON body cap
+  app.use('/api/reading-lists/import-cbl', express.json({ limit: '5mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
@@ -44,8 +48,10 @@ export function createApp(): express.Express {
   app.use('/api/admin/invites', adminInvitesRouter);
   app.use('/api/admin/scan', adminScanRouter);
   app.use('/api/admin/metadata', adminMetadataRouter);
+  app.use('/api/admin/duplicates', adminDuplicatesRouter);
   app.use('/api/home', homeRouter);
   app.use('/api/library', libraryRouter);
+  app.use('/api/reading-lists', readingListsRouter);
   app.use('/api/issues', issueProgressRouter);
   app.use('/api/issues', mediaRouter);
   app.use('/api/bookmarks', bookmarksRouter);
@@ -92,6 +98,11 @@ export function createApp(): express.Express {
 
     if (err instanceof SyntaxError && 'status' in err && (err as { status?: number }).status === 400) {
       sendError(res, 400, 'Malformed JSON request body');
+      return;
+    }
+
+    if (typeof err === 'object' && err !== null && 'status' in err && (err as { status?: number }).status === 413) {
+      sendError(res, 413, 'Request payload is too large');
       return;
     }
 

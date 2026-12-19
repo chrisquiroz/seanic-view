@@ -31,6 +31,11 @@ export function ThumbnailFilmstrip({
 
   const activeSet = useMemo(() => new Set(activePageIndices), [activePageIndices]);
   const bookmarkByPage = useMemo(() => new Map(bookmarks.map((b) => [b.pageIndex, b])), [bookmarks]);
+  const visiblePosByIndex = useMemo(() => {
+    const map = new Map<number, number>();
+    pages.forEach((p, i) => map.set(p.index, i));
+    return map;
+  }, [pages]);
 
   useEffect(() => {
     if (open && tab === 'pages' && activeRef.current) {
@@ -84,7 +89,7 @@ export function ThumbnailFilmstrip({
 
       {tab === 'pages' ? (
         <div className="flex gap-2.5 overflow-x-auto px-4 py-3">
-          {pages.map((page) => {
+          {pages.map((page, visiblePos) => {
             const isActive = activeSet.has(page.index);
             const hasBookmark = bookmarkByPage.has(page.index);
             return (
@@ -106,7 +111,7 @@ export function ThumbnailFilmstrip({
                 >
                   <img
                     src={api.media.pageUrl(issueId, page.index, 220, 72, autoTrim)}
-                    alt={`Page ${page.index + 1}`}
+                    alt={`Page ${visiblePos + 1}`}
                     loading="lazy"
                     decoding="async"
                     className="h-full w-full object-cover"
@@ -122,7 +127,7 @@ export function ThumbnailFilmstrip({
                     isActive ? 'text-accent-hover' : 'text-ink-subtle group-hover:text-ink'
                   }`}
                 >
-                  {page.index + 1}
+                  {visiblePos + 1}
                 </span>
               </button>
             );
@@ -151,7 +156,14 @@ export function ThumbnailFilmstrip({
                   className="h-16 w-11 rounded object-cover ring-1 ring-line"
                 />
                 <div className="pr-1">
-                  <p className="text-xs font-semibold text-ink">Page {bm.pageIndex + 1}</p>
+                  <p className="text-xs font-semibold text-ink">
+                    {(() => {
+                      const pos = visiblePosByIndex.get(bm.pageIndex);
+                      return pos !== undefined
+                        ? `Page ${pos + 1}`
+                        : `Page ${bm.pageIndex + 1} (hidden)`;
+                    })()}
+                  </p>
                   {bm.label && <p className="max-w-[140px] truncate text-[11px] text-ink-muted">{bm.label}</p>}
                 </div>
               </button>

@@ -44,6 +44,7 @@ export const ReaderPreferencesSchema = z.object({
   panelShowFullFirst: z.boolean().default(true),
   panelShowFullLast: z.boolean().default(false),
   autoTrim: z.boolean().default(false),
+  skipCreditPages: z.boolean().default(true),
   backdrop: BackdropModeSchema.default('dark'),
   filterPreset: ScanFilterPresetSchema.default('original'),
   brightness: z.number().min(0.6).max(1.5).default(1),
@@ -215,6 +216,7 @@ export const ManifestPageSchema = z.object({
   width: z.number().positive().nullable(),
   height: z.number().positive().nullable(),
   isWideSpread: z.boolean(),
+  isSkipped: z.boolean().default(false),
 });
 export type ManifestPage = z.infer<typeof ManifestPageSchema>;
 
@@ -304,6 +306,16 @@ export const IssueDetailResponseSchema = z.object({
 });
 export type IssueDetailResponse = z.infer<typeof IssueDetailResponseSchema>;
 
+export const ReadingListContextSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  position: z.number().int().positive(),
+  totalMatched: z.number().int().positive(),
+  prevLabel: z.string().nullable().optional(),
+  nextLabel: z.string().nullable().optional(),
+});
+export type ReadingListContext = z.infer<typeof ReadingListContextSchema>;
+
 export const IssueManifestResponseSchema = z.object({
   issue: IssueSchema,
   series: z.object({
@@ -314,6 +326,7 @@ export const IssueManifestResponseSchema = z.object({
   }),
   prevIssueId: z.string().nullable(),
   nextIssueId: z.string().nullable(),
+  readingList: ReadingListContextSchema.nullable().optional(),
   pages: z.array(ManifestPageSchema),
   progress: ReadingProgressSchema.nullable(),
   bookmarks: z.array(BookmarkSchema),
@@ -691,3 +704,187 @@ export const MetadataMatchStatusSchema = z.object({
   recentErrors: z.array(ScanErrorEntrySchema),
 });
 export type MetadataMatchStatus = z.infer<typeof MetadataMatchStatusSchema>;
+
+// --- Phase 3B: Crossover Reading Lists & Duplicate Credit-Page Detector ---
+
+export const ReadingListMatchStatusSchema = z.enum(['MATCHED', 'MISSING']);
+export type ReadingListMatchStatus = z.infer<typeof ReadingListMatchStatusSchema>;
+
+export const ReadingListSummarySchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  isSharedWithAll: z.boolean(),
+  sourceFileName: z.string().nullable(),
+  totalCount: z.number().int().nonnegative(),
+  matchedCount: z.number().int().nonnegative(),
+  missingCount: z.number().int().nonnegative(),
+  readCount: z.number().int().nonnegative(),
+  progressPercent: z.number().int().min(0).max(100),
+  coverIssueIds: z.array(z.string()),
+  isOwner: z.boolean(),
+  ownerDisplayName: z.string().nullable(),
+  resumeIssueId: z.string().nullable(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+export type ReadingListSummary = z.infer<typeof ReadingListSummarySchema>;
+
+export const ReadingListItemSchema = z.object({
+  id: z.string(),
+  readingListId: z.string(),
+  sortOrder: z.number().int(),
+  issueId: z.string().nullable(),
+  cblSeries: z.string().nullable(),
+  cblNumber: z.string().nullable(),
+  cblVolume: z.number().int().nullable(),
+  cblYear: z.number().int().nullable(),
+  cblExternalSource: z.string().nullable(),
+  cblExternalIssueId: z.string().nullable(),
+  matchStatus: ReadingListMatchStatusSchema,
+  issue: IssueSchema.nullable(),
+  series: CompactSeriesRefSchema.nullable(),
+  createdAt: z.number().int(),
+});
+export type ReadingListItem = z.infer<typeof ReadingListItemSchema>;
+
+export const ReadingListDetailResponseSchema = z.object({
+  list: ReadingListSummarySchema,
+  items: z.array(ReadingListItemSchema),
+});
+export type ReadingListDetailResponse = z.infer<typeof ReadingListDetailResponseSchema>;
+
+export const CreateReadingListRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Reading list name is required').max(140),
+  description: z.string().trim().max(500).nullable().optional(),
+  isSharedWithAll: z.boolean().optional(),
+});
+export type CreateReadingListRequest = z.infer<typeof CreateReadingListRequestSchema>;
+
+export const UpdateReadingListRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Reading list name is required').max(140).optional(),
+  description: z.string().trim().max(500).nullable().optional(),
+  isSharedWithAll: z.boolean().optional(),
+});
+export type UpdateReadingListRequest = z.infer<typeof UpdateReadingListRequestSchema>;
+
+export const ImportCblRequestSchema = z.object({
+  xml: z.string().min(1, 'CBL XML content is required').max(5 * 1024 * 1024),
+  fileName: z.string().trim().max(260).optional(),
+  name: z.string().trim().max(140).optional(),
+  description: z.string().trim().max(500).nullable().optional(),
+  isSharedWithAll: z.boolean().optional(),
+});
+export type ImportCblRequest = z.infer<typeof ImportCblRequestSchema>;
+
+export const AddReadingListItemRequestSchema = z.object({
+  issueId: z.string().trim().min(1),
+});
+export type AddReadingListItemRequest = z.infer<typeof AddReadingListItemRequestSchema>;
+
+export const LinkReadingListItemRequestSchema = z.object({
+  issueId: z.string().trim().min(1).nullable(),
+});
+export type LinkReadingListItemRequest = z.infer<typeof LinkReadingListItemRequestSchema>;
+
+export const ReorderReadingListRequestSchema = z.object({
+  itemIds: z.array(z.string().trim().min(1)).min(1),
+});
+export type ReorderReadingListRequest = z.infer<typeof ReorderReadingListRequestSchema>;
+
+export const RematchReadingListResponseSchema = z.object({
+  rematchedCount: z.number().int().nonnegative(),
+  stillMissingCount: z.number().int().nonnegative(),
+});
+export type RematchReadingListResponse = z.infer<typeof RematchReadingListResponseSchema>;
+
+export const IssueSearchResultSchema = z.object({
+  issue: IssueSchema,
+  series: CompactSeriesRefSchema,
+});
+export type IssueSearchResult = z.infer<typeof IssueSearchResultSchema>;
+
+export const PageEdgeSchema = z.enum(['FRONT', 'BACK']);
+export type PageEdge = z.infer<typeof PageEdgeSchema>;
+
+export const DuplicateScanStateSchema = z.enum(['idle', 'scanning', 'completed', 'cancelled', 'error']);
+export type DuplicateScanState = z.infer<typeof DuplicateScanStateSchema>;
+
+export const DuplicateScanStatusSchema = z.object({
+  status: DuplicateScanStateSchema,
+  totalIssues: z.number().int().nonnegative(),
+  processedIssues: z.number().int().nonnegative(),
+  pagesHashed: z.number().int().nonnegative(),
+  pagesSkippedExisting: z.number().int().nonnegative(),
+  rulesAppliedCount: z.number().int().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+  currentItem: z.string().nullable(),
+  startedAt: z.number().int().nullable(),
+  finishedAt: z.number().int().nullable(),
+  recentErrors: z.array(ScanErrorEntrySchema),
+});
+export type DuplicateScanStatus = z.infer<typeof DuplicateScanStatusSchema>;
+
+export const DuplicateClusterSampleSchema = z.object({
+  issueId: z.string(),
+  pageIndex: z.number().int().nonnegative(),
+  issueTitle: z.string(),
+  issueNumberText: z.string().nullable(),
+  seriesTitle: z.string(),
+  edge: PageEdgeSchema,
+});
+export type DuplicateClusterSample = z.infer<typeof DuplicateClusterSampleSchema>;
+
+export const DuplicateClusterSchema = z.object({
+  representativeDhash: z.string(),
+  memberHashes: z.array(z.string()),
+  distinctIssueCount: z.number().int().positive(),
+  totalPageCount: z.number().int().positive(),
+  sampleIssueId: z.string(),
+  samplePageIndex: z.number().int().nonnegative(),
+  sampleIssueTitle: z.string(),
+  sampleSeriesTitle: z.string(),
+  sampleEntries: z.array(DuplicateClusterSampleSchema),
+  edges: z.array(PageEdgeSchema),
+});
+export type DuplicateCluster = z.infer<typeof DuplicateClusterSchema>;
+
+export const SkippedPageRuleSchema = z.object({
+  id: z.string(),
+  dhash: z.string(),
+  label: z.string(),
+  sampleIssueId: z.string().nullable(),
+  samplePageIndex: z.number().int().nonnegative().nullable(),
+  hammingThreshold: z.number().int().min(0).max(16),
+  affectedCount: z.number().int().nonnegative(),
+  createdAt: z.number().int(),
+});
+export type SkippedPageRule = z.infer<typeof SkippedPageRuleSchema>;
+
+export const CreateSkippedPageRuleRequestSchema = z.object({
+  dhash: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[0-9a-f]{16}$/, 'dhash must be a 16-character hex string'),
+  label: z.string().trim().min(1, 'Label is required').max(120),
+  sampleIssueId: z.string().trim().min(1).nullable().optional(),
+  samplePageIndex: z.number().int().nonnegative().nullable().optional(),
+  hammingThreshold: z.number().int().min(0).max(12).optional(),
+});
+export type CreateSkippedPageRuleRequest = z.infer<typeof CreateSkippedPageRuleRequestSchema>;
+
+export const DismissDuplicateHashesRequestSchema = z.object({
+  hashes: z
+    .array(
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[0-9a-f]{16}$/)
+    )
+    .min(1)
+    .max(500),
+});
+export type DismissDuplicateHashesRequest = z.infer<typeof DismissDuplicateHashesRequestSchema>;

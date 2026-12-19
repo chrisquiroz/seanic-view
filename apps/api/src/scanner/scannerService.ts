@@ -2,13 +2,22 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import sharp from 'sharp';
 import type { FileExtension, ScanErrorEntry, ScanStatus } from '@seanic-view/shared';
 import { coversCacheDir } from '../config.js';
 import { db } from '../db/index.js';
 import { compareIssues, parsePagesJson, parseTagsJson } from '../db/mappers.js';
-import { issues, libraryRoots, pagePanels, series, type LibraryRootRow } from '../db/schema.js';
+import {
+  issues,
+  issueSkippedPages,
+  libraryRoots,
+  pageHashes,
+  pagePanels,
+  readingListItems,
+  series,
+  type LibraryRootRow,
+} from '../db/schema.js';
 import { SUPPORTED_EXTENSIONS } from '../services/fsBrowserService.js';
 import {
   configureSharpMemoryLimits,
@@ -510,6 +519,8 @@ class ScannerService {
         if (existing) {
           await db.update(issues).set(payload).where(eq(issues.id, existing.id));
           await db.delete(pagePanels).where(eq(pagePanels.issueId, existing.id));
+          await db.delete(pageHashes).where(eq(pageHashes.issueId, existing.id));
+          await db.delete(issueSkippedPages).where(eq(issueSkippedPages.issueId, existing.id));
           await pageCacheService.evictIssues([existing.id]);
           this.status.updatedCount += 1;
         } else {
@@ -542,6 +553,11 @@ class ScannerService {
         }
       }
       await pageCacheService.evictIssues(staleIds);
+      // Flip any reading list items whose issue vanished (ON DELETE SET NULL) back to MISSING
+      await db
+        .update(readingListItems)
+        .set({ matchStatus: 'MISSING' })
+        .where(and(isNull(readingListItems.issueId), eq(readingListItems.matchStatus, 'MATCHED')));
       this.status.removedCount += staleIssues.length;
     }
 

@@ -19,11 +19,13 @@ import {
 export type CbrWorkerRequest =
   | { id: number; op: 'inspect'; filePath: string }
   | { id: number; op: 'extractEntry'; filePath: string; entryName: string }
+  | { id: number; op: 'extractBatch'; filePath: string; pages: IssuePageMeta[] }
   | { id: number; op: 'probeDimensions'; filePath: string; pages: IssuePageMeta[] };
 
 export type CbrWorkerResponse =
   | { id: number; ok: true; op: 'inspect'; result: ContainerInspectResult }
   | { id: number; ok: true; op: 'extractEntry'; buffer: ArrayBuffer }
+  | { id: number; ok: true; op: 'extractBatch'; items: Array<{ index: number; buffer: ArrayBuffer }> }
   | { id: number; ok: true; op: 'probeDimensions'; pages: IssuePageMeta[] }
   | { id: number; ok: false; message: string; reason?: string };
 
@@ -329,6 +331,88 @@ async function handleProbeDimensions(
   });
 }
 
+async function handleExtractBatch(
+  filePath: string,
+  pages: IssuePageMeta[]
+): Promise<Array<{ index: number; buffer: ArrayBuffer }>> {
+  if (pages.length === 0) return [];
+
+  const neededByNorm = new Map<string, number>();
+  const neededByLower = new Map<string, number>();
+  for (const page of pages) {
+    const norm = normalizeArchiveEntryName(page.name);
+    neededByNorm.set(norm, page.index);
+    neededByLower.set(norm.toLowerCase(), page.index);
+  }
+
+  const headers = await listHeaderNames(filePath);
+  const targetRawNames: string[] = [];
+  const pageIndexByRaw = new Map<string, number>();
+  for (const h of headers) {
+    if (h.isDirectory || h.isEncrypted) continue;
+    const idx = neededByNorm.get(h.normName) ?? neededByLower.get(h.normName.toLowerCase());
+    if (idx !== undefined && !pageIndexByRaw.has(h.rawName)) {
+      targetRawNames.push(h.rawName);
+      pageIndexByRaw.set(h.rawName, idx);
+    }
+  }
+  if (targetRawNames.length === 0) return [];
+
+  const workDir = path.join(tmpDir, `cbr-wb-${crypto.randomUUID()}`);
+  await fsp.mkdir(workDir, { recursive: true });
+
+  const items: Array<{ index: number; buffer: ArrayBuffer }> = [];
+  const outNameByRaw = new Map<string, string>();
+  let counter = 0;
+
+  try {
+    const extractor = await createExtractorFromFile({
+      wasmBinary: getUnrarWasmBinary(),
+      filepath: filePath,
+      targetPath: workDir,
+      filenameTransform: (rawName) => {
+        const existing = outNameByRaw.get(rawName);
+        if (existing) return existing;
+        counter += 1;
+        const flat = `b-${counter}.bin`;
+        outNameByRaw.set(rawName, flat);
+        return flat;
+      },
+    });
+
+    let iterator: Generator<any> | null = null;
+    try {
+      const { files } = extractor.extract({ files: targetRawNames });
+      iterator = files;
+      for (const file of files) {
+        const rawName = file.fileHeader.name;
+        const pageIndex = pageIndexByRaw.get(rawName);
+        const flatName = outNameByRaw.get(rawName);
+        if (pageIndex === undefined || !flatName) continue;
+
+        const extractedPath = path.join(workDir, flatName);
+        try {
+          const buf = await fsp.readFile(extractedPath);
+          items.push({ index: pageIndex, buffer: toOwnedArrayBuffer(buf) });
+        } finally {
+          await fsp.unlink(extractedPath).catch(() => undefined);
+        }
+      }
+    } finally {
+      try {
+        iterator?.return?.(undefined);
+      } catch {
+        // Ignore
+      }
+      safeCloseExtractor(extractor);
+    }
+  } finally {
+    await fsp.rm(workDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+
+  return items;
+}
+
 if (parentPort) {
   const port = parentPort;
   port.on('message', (msg: CbrWorkerRequest) => {
@@ -342,6 +426,13 @@ if (parentPort) {
           const buffer = await handleExtractEntry(msg.filePath, msg.entryName);
           const response: CbrWorkerResponse = { id: msg.id, ok: true, op: 'extractEntry', buffer };
           port.postMessage(response, [buffer]);
+        } else if (msg.op === 'extractBatch') {
+          const items = await handleExtractBatch(msg.filePath, msg.pages);
+          const response: CbrWorkerResponse = { id: msg.id, ok: true, op: 'extractBatch', items };
+          port.postMessage(
+            response,
+            items.map((it) => it.buffer)
+          );
         } else if (msg.op === 'probeDimensions') {
           const pages = await handleProbeDimensions(msg.filePath, msg.pages);
           const response: CbrWorkerResponse = { id: msg.id, ok: true, op: 'probeDimensions', pages };

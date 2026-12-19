@@ -187,6 +187,43 @@ export class CbzAdapter implements ComicContainerAdapter {
     }
   }
 
+  public async extractPagesBatch(
+    filePath: string,
+    pages: IssuePageMeta[]
+  ): Promise<Map<number, ExtractedPage>> {
+    const out = new Map<number, ExtractedPage>();
+    if (pages.length === 0) return out;
+    if (pages.length === 1) {
+      out.set(pages[0]!.index, await this.extractPage(filePath, pages[0]!));
+      return out;
+    }
+
+    const zipfile = await openZip(filePath);
+    try {
+      const entries = await collectZipEntries(zipfile);
+      const exactMap = new Map<string, Entry>();
+      const normMap = new Map<string, Entry>();
+      for (const entry of entries) {
+        exactMap.set(entry.fileName, entry);
+        normMap.set(normalizeArchiveEntryName(entry.fileName), entry);
+      }
+
+      for (const page of pages) {
+        const entry = exactMap.get(page.name) ?? normMap.get(normalizeArchiveEntryName(page.name));
+        if (!entry) continue;
+        try {
+          const buffer = await readZipEntryBuffer(zipfile, entry);
+          out.set(page.index, { buffer, isEncodedImage: true });
+        } catch {
+          // Leave unreadable page absent so caller can record a per-page warning
+        }
+      }
+      return out;
+    } finally {
+      zipfile.close();
+    }
+  }
+
   public async probePageDimensions(filePath: string, pages: IssuePageMeta[]): Promise<IssuePageMeta[]> {
     if (pages.length === 0 || pages.every((p) => p.width && p.height)) {
       return pages;

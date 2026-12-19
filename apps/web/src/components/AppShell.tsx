@@ -1,4 +1,4 @@
-import { Bookmark, Home, Library, LogOut, Settings, Shield } from 'lucide-react';
+import { Bookmark, Home, Library, ListOrdered, LogOut, Settings, Shield } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { BrandMark } from './BrandMark';
@@ -14,10 +14,11 @@ export function AppShell() {
   };
 
   const navItems = [
-    { to: '/', label: 'Home', icon: Home, end: true },
-    { to: '/library', label: 'Library', icon: Library, end: false },
-    { to: '/shelves', label: 'Shelves', icon: Bookmark, end: false },
-    ...(isAdmin ? [{ to: '/admin', label: 'Admin', icon: Settings, end: false }] : []),
+    { to: '/', label: 'Home', mobileLabel: 'Home', icon: Home, end: true },
+    { to: '/library', label: 'Library', mobileLabel: 'Library', icon: Library, end: false },
+    { to: '/shelves', label: 'Shelves', mobileLabel: 'Shelves', icon: Bookmark, end: false },
+    { to: '/reading-lists', label: 'Reading Lists', mobileLabel: 'Lists', icon: ListOrdered, end: false },
+    ...(isAdmin ? [{ to: '/admin', label: 'Admin', mobileLabel: 'Admin', icon: Settings, end: false }] : []),
   ];
 
   return (
@@ -105,20 +106,20 @@ export function AppShell() {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-line bg-card/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
-        {navItems.map(({ to, label, icon: Icon, end }) => (
+        {navItems.map(({ to, mobileLabel, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
               [
-                'flex min-w-[84px] flex-col items-center justify-center gap-1 rounded-xl px-4 py-1.5 text-[11px] font-medium transition-colors',
+                'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors',
                 isActive ? 'text-accent-hover' : 'text-ink-muted',
               ].join(' ')
             }
           >
             <Icon className="h-5 w-5" />
-            <span>{label}</span>
+            <span className="truncate">{mobileLabel}</span>
           </NavLink>
         ))}
       </nav>
