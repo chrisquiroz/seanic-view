@@ -208,20 +208,13 @@ export function DuplicatePagesSection() {
   };
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
+    <section className="sv-panel rounded-lg border border-line bg-card p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-hover ring-1 ring-accent/25">
-            <ScanSearch className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-base font-semibold text-ink">Duplicate Credit Pages</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Find recurring scan-group tag pages in the first 3 and last 3 pages of Comics &amp;
-              Comic Strips (Magazines are skipped) and hide them in the reader. Original archive
-              files are never modified.
-            </p>
-          </div>
+        <div>
+          <h2 className="font-display text-base font-semibold text-ink">Duplicate Credit Pages</h2>
+          <p className="mt-0.5 text-xs text-ink-subtle">
+            Scans first/last 3 pages of Comics &amp; Strips (read-only · Magazines skipped)
+          </p>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -230,15 +223,15 @@ export function DuplicatePagesSection() {
             disabled={loadingClusters}
             onClick={() => void loadClusters()}
             title="Refresh clusters"
-            className="rounded-xl border border-line bg-obsidian p-2 text-ink-muted hover:bg-card-hover hover:text-ink disabled:opacity-40"
+            className="rounded-md border border-line bg-obsidian p-2 text-ink-muted hover:bg-card-hover hover:text-ink disabled:opacity-40"
           >
-            <RefreshCw className={`h-4 w-4 ${loadingClusters ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${loadingClusters ? 'animate-spin' : ''}`} />
           </button>
           {isScanning ? (
             <button
               type="button"
               onClick={() => void handleCancel()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/40 bg-red-500/15 px-3.5 py-2 text-xs font-semibold text-red-200 hover:bg-red-500/25"
+              className="inline-flex items-center gap-1.5 rounded-md border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs font-semibold text-red-200 hover:bg-red-500/25"
             >
               <Square className="h-3.5 w-3.5 fill-current" />
               Cancel
@@ -248,7 +241,7 @@ export function DuplicatePagesSection() {
               type="button"
               disabled={starting}
               onClick={() => void handleStartScan()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
             >
               {starting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -539,7 +532,7 @@ export function DuplicatePagesSection() {
           onClick={() => setPreview(null)}
         >
           <div
-            className="relative flex max-h-[90vh] max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-2xl"
+            className="sv-panel relative flex max-h-[90vh] max-w-2xl flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">

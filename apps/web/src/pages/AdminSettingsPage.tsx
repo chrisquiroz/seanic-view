@@ -4,7 +4,6 @@ import {
   FolderPlus,
   Loader2,
   RefreshCw,
-  Ticket,
   Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -220,46 +219,45 @@ export function AdminSettingsPage() {
   const isScanning = scanStatus.status === 'scanning';
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Admin Settings</h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          Manage library folders, trigger manual non-destructive scans, and generate single-use invite links.
-        </p>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div className="border-b border-line/70 pb-4">
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-[26px]">
+          Admin Settings
+        </h1>
       </div>
 
       {libError && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {libError}
         </div>
       )}
 
       {/* Library Folders & Scanner */}
-      <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
+      <section className="sv-panel rounded-lg border border-line bg-card p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-ink">Library Folders</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Supports <span className="font-mono">.cbz</span>, <span className="font-mono">.cbr</span>, and{' '}
-              <span className="font-mono">.pdf</span>. Original files are strictly read-only.
+            <h2 className="font-display text-base font-semibold text-ink">Library Folders</h2>
+            <p className="mt-0.5 text-xs text-ink-subtle">
+              Read-only scanning for <span className="font-mono">.cbz</span>,{' '}
+              <span className="font-mono">.cbr</span>, and <span className="font-mono">.pdf</span>.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setBrowserOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg border border-line bg-obsidian px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-card-hover"
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-card-hover"
             >
-              <FolderPlus className="h-4 w-4 text-accent-hover" />
+              <FolderPlus className="h-3.5 w-3.5 text-accent-text" />
               Add Folder
             </button>
             <button
               type="button"
               disabled={isScanning || startingScan || libraries.length === 0}
               onClick={() => void handleStartScan()}
-              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <RefreshCw className={`h-4 w-4 ${isScanning || startingScan ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${isScanning || startingScan ? 'animate-spin' : ''}`} />
               {isScanning ? 'Scanning…' : 'Scan Now'}
             </button>
           </div>
@@ -269,37 +267,37 @@ export function AdminSettingsPage() {
           <ScanProgressBanner status={scanStatus} />
         </div>
 
-        <div className="mt-5">
+        <div className="mt-4">
           {loadingLibs ? (
-            <div className="flex items-center gap-2 py-8 text-sm text-ink-muted">
+            <div className="flex items-center gap-2 py-8 text-xs text-ink-muted">
               <Loader2 className="h-4 w-4 animate-spin text-accent" />
               Loading configured folders…
             </div>
           ) : libraries.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-line bg-obsidian/40 px-4 py-10 text-center">
-              <p className="text-sm font-medium text-ink">No library folders added yet</p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Click <strong className="text-ink">Add Folder</strong> to browse your Windows drives without typing paths.
+            <div className="rounded-md border border-dashed border-line bg-obsidian/40 px-4 py-8 text-center">
+              <p className="text-xs font-medium text-ink">No library folders added</p>
+              <p className="mt-1 text-[11px] text-ink-subtle">
+                Use <strong className="text-ink">Add Folder</strong> to browse drives directly.
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-line rounded-xl border border-line bg-obsidian/40">
+            <ul className="divide-y divide-line rounded-md border border-line bg-obsidian/40">
               {libraries.map((root) => (
                 <li
                   key={root.id}
-                  className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-ink">{root.name}</span>
-                      <span className="rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-ink-muted ring-1 ring-line">
+                      <span className="text-sm font-medium text-ink">{root.name}</span>
+                      <span className="rounded-sm bg-card px-1.5 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-line">
                         {formatMediaTypeLabel(root.mediaType)}
                       </span>
-                      <span className="text-xs text-ink-subtle">
+                      <span className="text-xs tabular-nums text-ink-subtle">
                         {root.seriesCount ?? 0} series · {root.issueCount ?? 0} issues
                       </span>
                     </div>
-                    <p className="mt-1 truncate font-mono text-xs text-ink-subtle" title={root.path}>
+                    <p className="mt-1 truncate font-mono text-[11px] text-ink-subtle" title={root.path}>
                       {root.path}
                     </p>
                   </div>
@@ -309,7 +307,7 @@ export function AdminSettingsPage() {
                       type="button"
                       disabled={isScanning || startingScan}
                       onClick={() => void handleStartScan(root.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-card-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-card-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       Scan
@@ -320,7 +318,7 @@ export function AdminSettingsPage() {
                       onClick={() => void handleDeleteLibrary(root)}
                       title="Remove library root"
                       aria-label={`Remove ${root.name}`}
-                      className="rounded-lg border border-line bg-card p-1.5 text-ink-muted transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="rounded-md border border-line bg-card p-1.5 text-ink-muted transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -345,33 +343,26 @@ export function AdminSettingsPage() {
       <ServerSharingSection onPublicBaseUrlChange={setPublicBaseUrl} />
 
       {/* Invite Links */}
-      <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-hover ring-1 ring-accent/25">
-            <Ticket className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-base font-semibold text-ink">Single-Use Invite Links</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Public sign-up is disabled. Share a single-use link to invite a member.
-            </p>
-          </div>
+      <section className="sv-panel rounded-lg border border-line bg-card p-5">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="font-display text-base font-semibold text-ink">Single-Use Invite Links</h2>
+          <span className="text-[11px] text-ink-subtle">Public sign-up disabled</span>
         </div>
 
-        <form onSubmit={(e) => void handleCreateInvite(e)} className="mt-5 flex flex-col gap-3 sm:flex-row">
+        <form onSubmit={(e) => void handleCreateInvite(e)} className="mt-4 flex flex-col gap-2.5 sm:flex-row">
           <input
             type="text"
             value={inviteLabel}
             onChange={(e) => setInviteLabel(e.target.value)}
-            placeholder="Optional label (e.g. Alex)"
+            placeholder="Label (e.g. Alex)"
             maxLength={100}
-            className="min-w-0 flex-1 rounded-lg border border-line bg-obsidian px-3.5 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+            className="min-w-0 flex-1 rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
           />
           <select
             value={inviteDays}
             onChange={(e) => setInviteDays(e.target.value)}
             aria-label="Invite expiration"
-            className="rounded-lg border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+            className="rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
           >
             <option value="1">Expires in 1 day</option>
             <option value="7">Expires in 7 days</option>
@@ -381,17 +372,17 @@ export function AdminSettingsPage() {
           <button
             type="submit"
             disabled={creatingInvite}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
-            {creatingInvite && <Loader2 className="h-4 w-4 animate-spin" />}
+            {creatingInvite && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             Generate Link
           </button>
         </form>
 
         {createdInvite && (
-          <div className="mt-4 rounded-xl border border-accent/40 bg-accent-soft p-3.5">
-            <p className="text-xs font-medium text-accent-hover">
-              Copy this link now — for security, the raw token is only shown once.
+          <div className="mt-4 rounded-md border border-accent/40 bg-accent-soft p-3">
+            <p className="text-xs font-medium text-accent-text">
+              Copy now — raw invite token is only shown once.
             </p>
             <div className="mt-2 flex items-center gap-2">
               <input
@@ -399,12 +390,12 @@ export function AdminSettingsPage() {
                 readOnly
                 value={formatInviteUrl(createdInvite.invitePath)}
                 onFocus={(e) => e.currentTarget.select()}
-                className="min-w-0 flex-1 rounded-lg border border-line bg-obsidian px-3 py-1.5 font-mono text-xs text-ink focus:outline-none"
+                className="min-w-0 flex-1 rounded-md border border-line bg-obsidian px-2.5 py-1.5 font-mono text-xs text-ink focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => void handleCopyInvite()}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Copied' : 'Copy'}
@@ -414,14 +405,14 @@ export function AdminSettingsPage() {
         )}
 
         {invites.length > 0 && (
-          <div className="mt-5 overflow-x-auto rounded-xl border border-line">
+          <div className="mt-4 overflow-x-auto rounded-md border border-line">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-line bg-obsidian/70 text-ink-subtle">
                 <tr>
-                  <th className="px-3.5 py-2.5 font-medium">Label</th>
-                  <th className="px-3.5 py-2.5 font-medium">Status</th>
-                  <th className="px-3.5 py-2.5 font-medium">Expires</th>
-                  <th className="px-3.5 py-2.5 text-right font-medium">Action</th>
+                  <th className="px-3.5 py-2 font-medium">Label</th>
+                  <th className="px-3.5 py-2 font-medium">Status</th>
+                  <th className="px-3.5 py-2 font-medium">Expires</th>
+                  <th className="px-3.5 py-2 text-right font-medium">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line bg-obsidian/30">
@@ -430,30 +421,30 @@ export function AdminSettingsPage() {
                   const isExpired = !isUsed && inv.expiresAt !== null && inv.expiresAt <= Date.now();
                   return (
                     <tr key={inv.id}>
-                      <td className="px-3.5 py-2.5 font-medium text-ink">
+                      <td className="px-3.5 py-2 font-medium text-ink">
                         {inv.label || <span className="text-ink-subtle">Untitled</span>}
                       </td>
-                      <td className="px-3.5 py-2.5">
+                      <td className="px-3.5 py-2">
                         {isUsed ? (
-                          <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                          <span className="rounded-sm bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-medium text-emerald-300">
                             Used{inv.usedByUsername ? ` by @${inv.usedByUsername}` : ''}
                           </span>
                         ) : isExpired ? (
-                          <span className="rounded-md bg-zinc-500/15 px-2 py-0.5 text-[11px] font-medium text-ink-subtle">
+                          <span className="rounded-sm bg-zinc-500/15 px-1.5 py-0.5 text-[11px] font-medium text-ink-subtle">
                             Expired
                           </span>
                         ) : (
-                          <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-hover">
+                          <span className="rounded-sm bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent-text">
                             Active
                           </span>
                         )}
                       </td>
-                      <td className="px-3.5 py-2.5 text-ink-muted">{formatDateShort(inv.expiresAt)}</td>
-                      <td className="px-3.5 py-2.5 text-right">
+                      <td className="px-3.5 py-2 tabular-nums text-ink-muted">{formatDateShort(inv.expiresAt)}</td>
+                      <td className="px-3.5 py-2 text-right">
                         <button
                           type="button"
                           onClick={() => void handleRevokeInvite(inv.id)}
-                          className="rounded px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-red-500/10 hover:text-red-300"
+                          className="rounded-sm px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-red-500/10 hover:text-red-300"
                         >
                           {isUsed ? 'Delete' : 'Revoke'}
                         </button>

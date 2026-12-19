@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { ShelfDetailResponse, SmartShelfRules } from '@seanic-view/shared';
 import { CoverImage } from '../components/CoverImage';
 import { ShelfEditorModal } from '../components/ShelfEditorModal';
-import { api, ApiError, formatIssueNumber, formatMediaTypeLabel, formatMediaTypeShort } from '../lib/api';
+import { api, ApiError, formatIssueNumber, formatMediaTypeLabel } from '../lib/api';
 
 function describeSmartRules(rules: SmartShelfRules): string[] {
   const chips: string[] = [];
@@ -107,7 +107,7 @@ export function ShelfDetailPage({ quickKind }: { quickKind?: 'favorites' | 'want
           <ArrowLeft className="h-4 w-4" />
           Back to Shelves
         </Link>
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
           {error}
         </div>
       </div>
@@ -121,33 +121,35 @@ export function ShelfDetailPage({ quickKind }: { quickKind?: 'favorites' | 'want
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="border-b border-line/70 pb-4">
         <Link to="/shelves" className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink">
           <ArrowLeft className="h-3.5 w-3.5" />
-          My Shelves
+          Shelves
         </Link>
 
-        <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="mt-2.5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-ink">{shelf.name}</h1>
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-[26px]">
+                {shelf.name}
+              </h1>
               {!isQuick && shelf.type === 'SMART' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent-hover ring-1 ring-accent/30">
-                  <Sparkles className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1 rounded-sm bg-accent-soft px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent-text uppercase">
+                  <Sparkles className="h-2.5 w-2.5" />
                   Smart
                 </span>
               )}
             </div>
             {shelf.description && <p className="mt-1 text-sm text-ink-muted">{shelf.description}</p>}
-            <p className="mt-1 text-xs text-ink-subtle">
+            <p className="mt-1 text-xs tabular-nums text-ink-subtle">
               {items.length} {items.length === 1 ? 'item' : 'items'}
             </p>
             {ruleChips.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {ruleChips.map((chip) => (
                   <span
                     key={chip}
-                    className="rounded-md border border-line bg-card px-2 py-0.5 text-[11px] text-ink-muted"
+                    className="rounded-sm border border-line bg-card px-2 py-0.5 text-[11px] text-ink-muted"
                   >
                     {chip}
                   </span>
@@ -161,7 +163,7 @@ export function ShelfDetailPage({ quickKind }: { quickKind?: 'favorites' | 'want
               <button
                 type="button"
                 onClick={() => setEditorOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink hover:bg-card-hover"
+                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink hover:bg-card-hover"
               >
                 <Pencil className="h-3.5 w-3.5" />
                 Edit
@@ -169,7 +171,7 @@ export function ShelfDetailPage({ quickKind }: { quickKind?: 'favorites' | 'want
               <button
                 type="button"
                 onClick={() => void handleDelete()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
+                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Delete
@@ -180,58 +182,59 @@ export function ShelfDetailPage({ quickKind }: { quickKind?: 'favorites' | 'want
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {error}
         </div>
       )}
 
       {items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-card/50 px-6 py-16 text-center text-sm text-ink-muted">
+        <div className="sv-panel rounded-lg border border-dashed border-line bg-card/50 px-6 py-16 text-center text-xs text-ink-muted">
           {shelf.type === 'SMART'
             ? 'No titles currently match these rules.'
             : 'This shelf is empty. Use "+ Shelf" on any series or issue to add it here.'}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-x-5">
           {items.map((entry) => {
             if (entry.kind === 'series') {
               const s = entry.series;
               return (
-                <div
-                  key={`s-${s.id}`}
-                  className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-card transition-all hover:-translate-y-0.5 hover:border-accent/60"
-                >
+                <div key={`s-${s.id}`} className="group relative flex flex-col">
                   {!isQuick && shelf.type === 'MANUAL' && entry.itemId && (
                     <button
                       type="button"
-                      onClick={() => void handleRemoveItem(entry.itemId!)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        void handleRemoveItem(entry.itemId!);
+                      }}
                       title="Remove from shelf"
                       aria-label={`Remove ${s.title}`}
-                      className="absolute top-2 right-2 z-10 sv-on-dark rounded-full bg-black/75 p-1 text-white/85 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-red-600 hover:text-white"
+                      className="sv-on-dark absolute top-2 right-2 z-10 rounded-sm bg-black/75 p-1 text-white/85 opacity-100 backdrop-blur-xs transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:bg-red-600 hover:text-white"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   )}
                   <Link to={`/series/${encodeURIComponent(s.id)}`} className="flex flex-1 flex-col">
-                    <div className="relative aspect-[2/3] w-full overflow-hidden">
+                    <div className="sv-poster relative aspect-[2/3] w-full overflow-hidden rounded-md bg-card-elevated ring-1 ring-black/15">
                       <CoverImage
                         issueId={s.coverIssueId}
                         src={s.customCoverUrl ?? null}
                         alt={s.title}
+                        imgClassName="group-hover:scale-[1.03]"
                       />
-                      <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted uppercase ring-1 ring-line">
-                        {formatMediaTypeShort(s.mediaType)}
-                      </span>
-                      <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink ring-1 ring-line">
-                        {s.issueCount}
-                      </span>
                     </div>
-                    <div className="p-3">
-                      <p className="line-clamp-2 text-xs font-semibold text-ink group-hover:text-accent-hover sm:text-sm">
+                    <div className="mt-2 space-y-0.5">
+                      <p className="truncate text-[13px] font-medium leading-snug text-ink transition-colors group-hover:text-accent-text">
                         {s.title}
                       </p>
-                      <p className="mt-1 truncate text-[11px] text-ink-subtle">
-                        {s.publisher ?? `${s.issueCount} issues`}
+                      <p className="truncate text-[11px] tabular-nums text-ink-subtle">
+                        {[
+                          `${s.issueCount} ${s.issueCount === 1 ? 'issue' : 'issues'}`,
+                          s.publisher,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </p>
                     </div>
                   </Link>
@@ -242,38 +245,40 @@ export function ShelfDetailPage({ quickKind }: { quickKind?: 'favorites' | 'want
             const iss = entry.issue;
             const num = formatIssueNumber(iss.issueNumberText);
             return (
-              <div
-                key={`i-${iss.id}`}
-                className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-card transition-all hover:-translate-y-0.5 hover:border-accent/60"
-              >
+              <div key={`i-${iss.id}`} className="group relative flex flex-col">
                 {!isQuick && shelf.type === 'MANUAL' && entry.itemId && (
                   <button
                     type="button"
-                    onClick={() => void handleRemoveItem(entry.itemId!)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void handleRemoveItem(entry.itemId!);
+                    }}
                     title="Remove from shelf"
                     aria-label={`Remove ${iss.title}`}
-                    className="absolute top-2 right-2 z-10 sv-on-dark rounded-full bg-black/75 p-1 text-white/85 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-red-600 hover:text-white"
+                    className="sv-on-dark absolute top-2 right-2 z-10 rounded-sm bg-black/75 p-1 text-white/85 opacity-100 backdrop-blur-xs transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:bg-red-600 hover:text-white"
                   >
-                    <X className="h-3 w-3" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 )}
                 <Link to={`/read/${encodeURIComponent(iss.id)}`} className="flex flex-1 flex-col">
-                  <div className="relative aspect-[2/3] w-full overflow-hidden">
-                    <CoverImage issueId={iss.id} alt={iss.title} />
+                  <div className="sv-poster relative aspect-[2/3] w-full overflow-hidden rounded-md bg-card-elevated ring-1 ring-black/15">
+                    <CoverImage
+                      issueId={iss.id}
+                      alt={iss.title}
+                      imgClassName="group-hover:scale-[1.03]"
+                    />
                     {num && (
-                      <span className="absolute top-2 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg">
+                      <span className="sv-on-dark absolute top-2 left-2 rounded-sm bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white backdrop-blur-xs">
                         {num}
                       </span>
                     )}
-                    <span className="absolute right-2 bottom-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] tabular-nums text-ink ring-1 ring-line">
-                      {iss.pageCount}p
-                    </span>
                   </div>
-                  <div className="p-3">
-                    <p className="truncate text-xs font-semibold text-ink group-hover:text-accent-hover">
+                  <div className="mt-2 space-y-0.5">
+                    <p className="truncate text-[13px] font-medium leading-snug text-ink transition-colors group-hover:text-accent-text">
                       {entry.series.title}
                     </p>
-                    <p className="mt-0.5 truncate text-[11px] text-ink-subtle" title={iss.title}>
+                    <p className="truncate text-[11px] text-ink-subtle" title={iss.title}>
                       {iss.title}
                     </p>
                   </div>

@@ -1,8 +1,5 @@
 import {
-  Activity,
   Ban,
-  BookCheck,
-  BookOpen,
   CheckCircle2,
   KeyRound,
   Loader2,
@@ -11,7 +8,6 @@ import {
   ShieldOff,
   Trash2,
   UserPlus,
-  Users,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -200,46 +196,20 @@ export function UsersActivitySection() {
   };
 
   const kpis = [
-    {
-      label: 'Active Users (7d)',
-      value: summary?.activeUsersLast7Days ?? 0,
-      icon: Activity,
-      tone: 'text-emerald-400',
-    },
-    {
-      label: 'Pages Read (7d)',
-      value: summary?.totalPagesReadLast7Days ?? 0,
-      icon: BookOpen,
-      tone: 'text-accent-text',
-    },
-    {
-      label: 'Issues Completed',
-      value: summary?.totalIssuesCompleted ?? 0,
-      icon: BookCheck,
-      tone: 'text-sky-400',
-    },
-    {
-      label: 'Registered Users',
-      value: summary?.totalUsers ?? 0,
-      icon: Users,
-      tone: 'text-amber-400',
-    },
+    { label: 'Active Users (7d)', value: summary?.activeUsersLast7Days ?? 0 },
+    { label: 'Pages Read (7d)', value: summary?.totalPagesReadLast7Days ?? 0 },
+    { label: 'Issues Completed', value: summary?.totalIssuesCompleted ?? 0 },
+    { label: 'Registered Users', value: summary?.totalUsers ?? 0 },
   ];
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
+    <section className="sv-panel rounded-lg border border-line bg-card p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text ring-1 ring-accent/25">
-            <Users className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-base font-semibold text-ink">Users &amp; Activity</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Privacy-first summary: only high-level aggregate counts are shown. Specific series,
-              issues, bookmarks, ratings, and private shelves are never exposed.
-            </p>
-          </div>
+        <div>
+          <h2 className="font-display text-base font-semibold text-ink">Users &amp; Activity</h2>
+          <p className="mt-0.5 text-xs text-ink-subtle">
+            High-level aggregate metrics only — private libraries, shelves, and ratings are never shown.
+          </p>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -248,9 +218,9 @@ export function UsersActivitySection() {
             disabled={loading}
             onClick={() => void load(false)}
             title="Refresh user activity"
-            className="rounded-xl border border-line bg-obsidian p-2 text-ink-muted hover:bg-card-hover hover:text-ink disabled:opacity-40"
+            className="rounded-md border border-line bg-obsidian p-2 text-ink-muted hover:bg-card-hover hover:text-ink disabled:opacity-40"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <button
             type="button"
@@ -262,7 +232,7 @@ export function UsersActivitySection() {
               setCreateError(null);
               setCreateOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
+            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
           >
             <UserPlus className="h-3.5 w-3.5" />
             Create User
@@ -271,14 +241,11 @@ export function UsersActivitySection() {
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {kpis.map(({ label, value, icon: Icon, tone }) => (
-          <div key={label} className="rounded-xl border border-line bg-obsidian/60 p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-medium text-ink-muted">{label}</span>
-              <Icon className={`h-4 w-4 shrink-0 ${tone}`} />
-            </div>
-            <p className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-ink">
+      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {kpis.map(({ label, value }) => (
+          <div key={label} className="rounded-md border border-line bg-obsidian/60 px-3.5 py-3">
+            <span className="text-[11px] font-medium text-ink-subtle">{label}</span>
+            <p className="mt-1 font-display text-2xl font-semibold tracking-tight tabular-nums text-ink">
               {loading ? '—' : value.toLocaleString()}
             </p>
           </div>
@@ -286,13 +253,13 @@ export function UsersActivitySection() {
       </div>
 
       {notice && (
-        <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-300">
+        <div className="mt-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-300">
           {notice}
         </div>
       )}
 
       {error && (
-        <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs text-red-300">
+        <div className="mt-4 rounded-md border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs text-red-300">
           {error}
         </div>
       )}
@@ -305,7 +272,7 @@ export function UsersActivitySection() {
       ) : (
         <>
           {/* Desktop Table */}
-          <div className="mt-5 hidden overflow-x-auto rounded-xl border border-line lg:block">
+          <div className="mt-4 hidden overflow-x-auto rounded-md border border-line lg:block">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-line bg-obsidian/70 text-ink-subtle">
                 <tr>
@@ -606,18 +573,18 @@ export function UsersActivitySection() {
           onClick={() => setCreateOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-line bg-card p-5 shadow-2xl sm:p-6"
+            className="sv-panel w-full max-w-md rounded-lg border border-line bg-card p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h3 id="create-user-title" className="text-lg font-semibold text-ink">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <h3 id="create-user-title" className="font-display text-base font-semibold text-ink">
                 Create User
               </h3>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
                 aria-label="Close modal"
-                className="rounded-lg p-1.5 text-ink-muted hover:bg-card-hover hover:text-ink"
+                className="rounded-md p-1 text-ink-muted hover:bg-card-hover hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -635,7 +602,7 @@ export function UsersActivitySection() {
                   value={cUsername}
                   onChange={(e) => setCUsername(e.target.value)}
                   placeholder="e.g. alex"
-                  className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+                  className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                 />
               </div>
               <div>
@@ -649,7 +616,7 @@ export function UsersActivitySection() {
                   value={cDisplayName}
                   onChange={(e) => setCDisplayName(e.target.value)}
                   placeholder="e.g. Alex"
-                  className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+                  className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                 />
               </div>
               <div>
@@ -663,7 +630,7 @@ export function UsersActivitySection() {
                   minLength={8}
                   value={cPassword}
                   onChange={(e) => setCPassword(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+                  className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                 />
               </div>
               <div>
@@ -674,14 +641,14 @@ export function UsersActivitySection() {
                   id="cu-role"
                   value={cRole}
                   onChange={(e) => setCRole(e.target.value as UserRole)}
-                  className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+                  className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                 >
                   <option value="MEMBER">Member (standard reader)</option>
                   <option value="ADMIN">Administrator (full server access)</option>
                 </select>
               </div>
               {createError && (
-                <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                <p className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
                   {createError}
                 </p>
               )}
@@ -689,14 +656,14 @@ export function UsersActivitySection() {
                 <button
                   type="button"
                   onClick={() => setCreateOpen(false)}
-                  className="rounded-xl border border-line bg-obsidian px-4 py-2 text-xs font-semibold text-ink-muted hover:text-ink"
+                  className="rounded-md border border-line bg-obsidian px-3.5 py-2 text-xs font-medium text-ink-muted hover:text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creating || !cUsername.trim() || !cDisplayName.trim() || cPassword.length < 8}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
                 >
                   {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Create Account
@@ -710,32 +677,32 @@ export function UsersActivitySection() {
       {/* Reset Password Modal */}
       {resetTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="reset-pw-title"
           onClick={() => setResetTarget(null)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-line bg-card p-5 shadow-2xl sm:p-6"
+            className="sv-panel w-full max-w-md rounded-lg border border-line bg-card p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h3 id="reset-pw-title" className="text-lg font-semibold text-ink">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <h3 id="reset-pw-title" className="font-display text-base font-semibold text-ink">
                 Reset Password
               </h3>
               <button
                 type="button"
                 onClick={() => setResetTarget(null)}
                 aria-label="Close modal"
-                className="rounded-lg p-1.5 text-ink-muted hover:bg-card-hover hover:text-ink"
+                className="rounded-md p-1 text-ink-muted hover:bg-card-hover hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-1 text-xs text-ink-muted">
-              Set a new password for <span className="font-semibold text-ink">@{resetTarget.username}</span>.
-              Their existing sessions will be signed out immediately.
+            <p className="mt-2.5 text-xs text-ink-muted">
+              New password for <span className="font-semibold text-ink">@{resetTarget.username}</span>.
+              Existing sessions will be signed out immediately.
             </p>
             <form onSubmit={(e) => void handleResetPassword(e)} className="mt-4 space-y-3.5">
               <div>
@@ -750,7 +717,7 @@ export function UsersActivitySection() {
                   minLength={8}
                   value={rPassword}
                   onChange={(e) => setRPassword(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+                  className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                 />
               </div>
               <div>
@@ -764,11 +731,11 @@ export function UsersActivitySection() {
                   minLength={8}
                   value={rConfirm}
                   onChange={(e) => setRConfirm(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+                  className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                 />
               </div>
               {resetError && (
-                <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                <p className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
                   {resetError}
                 </p>
               )}
@@ -776,14 +743,14 @@ export function UsersActivitySection() {
                 <button
                   type="button"
                   onClick={() => setResetTarget(null)}
-                  className="rounded-xl border border-line bg-obsidian px-4 py-2 text-xs font-semibold text-ink-muted hover:text-ink"
+                  className="rounded-md border border-line bg-obsidian px-3.5 py-2 text-xs font-medium text-ink-muted hover:text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={resetting || !rPassword || !rConfirm}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
                 >
                   {resetting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Reset Password

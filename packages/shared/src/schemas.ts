@@ -7,6 +7,9 @@ export const THEME_IDS = [
   'spider-man',
   'xmen-90s',
   'sunday-funnies',
+  'gotham-noir',
+  'stark-hud',
+  'power-play',
 ] as const;
 
 export const ThemeIdSchema = z.enum(THEME_IDS);

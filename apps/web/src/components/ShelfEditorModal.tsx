@@ -134,16 +134,18 @@ export function ShelfEditorModal({ open, editing, onClose, onSaved }: ShelfEdito
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-2xl"
+        className="sv-panel flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 className="text-base font-semibold text-ink">{editing ? 'Edit Shelf' : 'New Private Shelf'}</h2>
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <h2 className="font-display text-base font-semibold text-ink">
+            {editing ? 'Edit Shelf' : 'New Private Shelf'}
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1 text-ink-muted hover:bg-card-hover hover:text-ink"
+            className="rounded-md p-1 text-ink-muted hover:bg-card-hover hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>

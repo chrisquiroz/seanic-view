@@ -19,6 +19,7 @@
   --color-accent-secondary: var(--sv-accent-secondary);
   --color-highlight: var(--sv-highlight);
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Space Grotesk", "Bahnschrift", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
 html,
@@ -37,8 +38,8 @@ body,
 }
 
 *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 *::-webkit-scrollbar-track {

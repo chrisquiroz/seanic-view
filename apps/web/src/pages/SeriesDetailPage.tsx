@@ -20,6 +20,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Issue, MetadataMatchStatus, SeriesDetailResponse } from '@seanic-view/shared';
 import { AddToShelfModal } from '../components/AddToShelfModal';
+import { CinematicHero } from '../components/CinematicHero';
 import { CoverImage } from '../components/CoverImage';
 import { CoverUploadModal } from '../components/CoverUploadModal';
 import { DownloadIssueButton } from '../components/DownloadIssueButton';
@@ -50,7 +51,7 @@ function MetaPillRow({ label, items }: { label: string; items: string[] }) {
         <Link
           key={item}
           to={`/library?q=${encodeURIComponent(item)}`}
-          className="rounded-md border border-line bg-obsidian px-2 py-0.5 text-[11px] text-ink-muted transition-colors hover:border-accent/60 hover:text-accent-hover"
+          className="rounded-sm border border-line bg-card/70 px-2 py-0.5 text-[11px] text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
         >
           {item}
         </Link>
@@ -216,7 +217,7 @@ export function SeriesDetailPage() {
           <ArrowLeft className="h-4 w-4" />
           Back to Library
         </Link>
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
           {error}
         </div>
       </div>
@@ -250,92 +251,93 @@ export function SeriesDetailPage() {
   const teams = series.teams ?? [];
   const storyArcs = series.storyArcs ?? [];
 
+  const inlineMeta = [
+    formatMediaTypeLabel(series.mediaType),
+    series.publisher,
+    series.startYear ? String(series.startYear) : null,
+    `${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}`,
+    hasSeriesProgress ? `${readCount} read` : null,
+  ].filter(Boolean);
+
   return (
     <div className="space-y-8">
-      {/* Breadcrumb */}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-        <Link to="/library" className="inline-flex items-center gap-1 transition-colors hover:text-ink">
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Library
-        </Link>
-        {series.franchiseGroup && (
-          <>
-            <span>/</span>
-            <Link
-              to={`/library?view=franchise&franchise=${encodeURIComponent(series.franchiseGroup)}`}
-              className="inline-flex items-center gap-1 text-accent-hover transition-colors hover:text-ink"
-            >
-              <Layers className="h-3 w-3" />
-              {series.franchiseGroup}
-            </Link>
-          </>
-        )}
-      </div>
-
-      {error && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-          {error}
-        </div>
-      )}
-
-      {/* Hero */}
-      <section className="flex flex-col gap-6 rounded-2xl border border-line bg-card p-5 sm:flex-row sm:p-6">
-        <div className="w-40 shrink-0 self-center overflow-hidden rounded-xl border border-line shadow-lg sm:w-44 sm:self-start">
-          <div className="aspect-[2/3] w-full">
-            <CoverImage
-              issueId={series.coverIssueId}
-              src={series.customCoverUrl ?? null}
-              alt={series.title}
-            />
+      {/* Full-Bleed Cinematic Hero */}
+      <CinematicHero
+        className="-mt-6"
+        backdropSrc={series.customCoverUrl ?? null}
+        backdropIssueId={series.coverIssueId}
+        poster={
+          <div className="sv-poster w-36 overflow-hidden rounded-md bg-card-elevated ring-1 ring-white/10 sm:w-44">
+            <div className="aspect-[2/3] w-full">
+              <CoverImage
+                issueId={series.coverIssueId}
+                src={series.customCoverUrl ?? null}
+                alt={series.title}
+              />
+            </div>
           </div>
-        </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          {/* Breadcrumb */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
+            <Link to="/library" className="inline-flex items-center gap-1 transition-colors hover:text-ink">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Library
+            </Link>
+            {series.franchiseGroup && (
+              <>
+                <span className="text-ink-subtle">/</span>
+                <Link
+                  to={`/library?view=franchise&franchise=${encodeURIComponent(series.franchiseGroup)}`}
+                  className="inline-flex items-center gap-1 text-accent-text transition-colors hover:text-ink"
+                >
+                  <Layers className="h-3 w-3" />
+                  {series.franchiseGroup}
+                </Link>
+              </>
+            )}
+          </div>
 
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-obsidian px-2.5 py-0.5 text-[11px] font-medium text-ink-muted ring-1 ring-line">
-                {formatMediaTypeLabel(series.mediaType)}
-              </span>
-              {series.publisher && (
-                <Link
-                  to={`/library?q=${encodeURIComponent(series.publisher)}`}
-                  className="text-xs font-medium text-ink-muted transition-colors hover:text-accent-hover"
-                >
-                  {series.publisher}
-                </Link>
-              )}
-              {series.startYear && <span className="text-xs text-ink-subtle">{series.startYear}</span>}
-              {series.externalSource && (
-                <span className="rounded-full bg-obsidian px-2 py-0.5 text-[10px] font-medium text-ink-subtle ring-1 ring-line">
-                  {series.externalSource === 'metron' ? 'Metron' : 'Comic Vine'}
+              <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+                {series.title}
+              </h1>
+              {isSeriesComplete && (
+                <span className="inline-flex items-center gap-1 rounded-sm bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-300 uppercase">
+                  <Check className="h-3 w-3" />
+                  Completed
                 </span>
               )}
               {series.metadataLocked && (
                 <span
                   title="Metadata locked against automatic scanner & scraper overwrites"
-                  className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent-text"
+                  className="inline-flex items-center gap-1 rounded-sm bg-card/80 px-2 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-line"
                 >
                   <Lock className="h-2.5 w-2.5" />
                   Locked
                 </span>
               )}
-              {isSeriesComplete && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
-                  <Check className="h-3 w-3" />
-                  Completed
-                </span>
-              )}
             </div>
 
-            <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-              {series.title}
-            </h1>
-
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
-              <span>
-                {issues.length} {issues.length === 1 ? 'issue' : 'issues'}
-                {hasSeriesProgress ? ` · ${readCount} of ${issues.length} read` : ''}
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
+              <span className="font-medium tabular-nums">
+                {inlineMeta.join(' · ')}
               </span>
+              {series.publisher && (
+                <Link
+                  to={`/library?q=${encodeURIComponent(series.publisher)}`}
+                  className="text-accent-text hover:underline"
+                >
+                  More from {series.publisher}
+                </Link>
+              )}
+              {series.externalSource && (
+                <span className="rounded-sm bg-card/75 px-1.5 py-0.5 text-[10px] font-medium text-ink-subtle ring-1 ring-line">
+                  {series.externalSource === 'metron' ? 'Metron' : 'Comic Vine'}
+                </span>
+              )}
               <StarRating
                 value={sMeta.rating}
                 onChange={(rating) => void handleUpdateSeriesMeta({ rating })}
@@ -345,9 +347,9 @@ export function SeriesDetailPage() {
 
             {hasSeriesProgress && (
               <div className="mt-3 max-w-sm">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-obsidian ring-1 ring-line">
+                <div className="h-[2px] w-full overflow-hidden bg-line/80">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${
+                    className={`h-full transition-all duration-300 ${
                       isSeriesComplete ? 'bg-emerald-500' : 'bg-accent'
                     }`}
                     style={{
@@ -359,13 +361,13 @@ export function SeriesDetailPage() {
             )}
 
             {series.summary && (
-              <p className="mt-4 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-ink-muted">
+              <p className="mt-3.5 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-ink-muted">
                 {series.summary}
               </p>
             )}
 
             {(characters.length > 0 || teams.length > 0 || storyArcs.length > 0) && (
-              <div className="mt-4 space-y-2">
+              <div className="mt-3.5 space-y-1.5">
                 <MetaPillRow label="Arcs" items={storyArcs} />
                 <MetaPillRow label="Characters" items={characters} />
                 <MetaPillRow label="Teams" items={teams} />
@@ -373,13 +375,14 @@ export function SeriesDetailPage() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Tight Horizontal Action Bar */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             {resumeIssueId && (
               <Link
                 to={`/read/${encodeURIComponent(resumeIssueId)}`}
-                className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+                className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
               >
-                <BookOpen className="h-4 w-4" />
+                <BookOpen className="h-3.5 w-3.5" />
                 {ctaLabel}
               </Link>
             )}
@@ -387,10 +390,10 @@ export function SeriesDetailPage() {
             <button
               type="button"
               onClick={() => void handleUpdateSeriesMeta({ isFavorite: !sMeta.isFavorite })}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium backdrop-blur-xs transition-colors ${
                 sMeta.isFavorite
                   ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-                  : 'border-line bg-obsidian text-ink-muted hover:bg-card-hover hover:text-ink'
+                  : 'border-line bg-card/80 text-ink-muted hover:bg-card-hover hover:text-ink'
               }`}
             >
               <Heart className={`h-3.5 w-3.5 ${sMeta.isFavorite ? 'fill-current' : ''}`} />
@@ -400,10 +403,10 @@ export function SeriesDetailPage() {
             <button
               type="button"
               onClick={() => void handleUpdateSeriesMeta({ wantToRead: !sMeta.wantToRead })}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium backdrop-blur-xs transition-colors ${
                 sMeta.wantToRead
-                  ? 'border-accent/40 bg-accent-soft text-accent-hover'
-                  : 'border-line bg-obsidian text-ink-muted hover:bg-card-hover hover:text-ink'
+                  ? 'border-accent/40 bg-accent-soft text-accent-text'
+                  : 'border-line bg-card/80 text-ink-muted hover:bg-card-hover hover:text-ink'
               }`}
             >
               <Bookmark className={`h-3.5 w-3.5 ${sMeta.wantToRead ? 'fill-current' : ''}`} />
@@ -413,7 +416,7 @@ export function SeriesDetailPage() {
             <button
               type="button"
               onClick={() => setShelfTarget({ title: series.title, seriesId: series.id })}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/80 px-3 py-2 text-xs font-medium text-ink-muted backdrop-blur-xs transition-colors hover:bg-card-hover hover:text-ink"
             >
               <Plus className="h-3.5 w-3.5" />
               Shelf
@@ -436,28 +439,25 @@ export function SeriesDetailPage() {
                     setDlNotice(msg);
                     setTimeout(() => setDlNotice((prev) => (prev === msg ? null : prev)), 3500);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/80 px-3 py-2 text-xs font-medium text-ink-muted backdrop-blur-xs transition-colors hover:bg-card-hover hover:text-ink"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Download Next {next5Unread.length} Unread
+                  Download Next {next5Unread.length}
                 </button>
               );
             })()}
-            {dlNotice && (
-              <span className="text-xs font-medium text-emerald-300">{dlNotice}</span>
-            )}
 
             {showMatchButton && (
               <button
                 type="button"
                 disabled={matching}
                 onClick={() => void handleMatchMetadata()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:border-accent/50 hover:bg-card-hover hover:text-ink disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/80 px-3 py-2 text-xs font-medium text-ink-muted backdrop-blur-xs transition-colors hover:border-line-strong hover:bg-card-hover hover:text-ink disabled:opacity-50"
               >
                 {matching ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5 text-accent-hover" />
+                  <Sparkles className="h-3.5 w-3.5 text-accent-text" />
                 )}
                 {matching ? 'Matching…' : 'Match Metadata'}
               </button>
@@ -468,7 +468,7 @@ export function SeriesDetailPage() {
                 <button
                   type="button"
                   onClick={() => setCoverModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:border-accent/50 hover:bg-card-hover hover:text-ink"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/80 px-3 py-2 text-xs font-medium text-ink-muted backdrop-blur-xs transition-colors hover:border-line-strong hover:bg-card-hover hover:text-ink"
                 >
                   <ImagePlus className="h-3.5 w-3.5" />
                   Change Cover
@@ -482,17 +482,21 @@ export function SeriesDetailPage() {
                       .then((res) => setFranchiseSuggestions(res.franchises.map((f) => f.name)))
                       .catch(() => undefined);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:border-accent/50 hover:bg-card-hover hover:text-ink"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/80 px-3 py-2 text-xs font-medium text-ink-muted backdrop-blur-xs transition-colors hover:border-line-strong hover:bg-card-hover hover:text-ink"
                 >
                   <Pencil className="h-3.5 w-3.5" />
-                  Edit Metadata
+                  Edit
                 </button>
               </>
             )}
           </div>
 
+          {dlNotice && (
+            <p className="text-xs font-medium text-emerald-300">{dlNotice}</p>
+          )}
+
           {matchStatus && matchStatus.seriesId === series.id && (
-            <div className="rounded-lg border border-line bg-obsidian/70 px-3 py-2 text-xs text-ink-muted">
+            <div className="rounded-md border border-line bg-card/80 px-3 py-2 text-xs tabular-nums text-ink-muted backdrop-blur-xs">
               {matchStatus.status === 'running' ? (
                 <span>
                   Matching {matchStatus.processedIssues}/{matchStatus.totalIssues}
@@ -504,46 +508,55 @@ export function SeriesDetailPage() {
               ) : (
                 <span>
                   Metadata {matchStatus.status}: {matchStatus.matchedCount} matched,{' '}
-                  {matchStatus.unmatchedCount} unmatched, {matchStatus.skippedCount} already matched
+                  {matchStatus.unmatchedCount} unmatched, {matchStatus.skippedCount} skipped
                   {matchStatus.errorCount > 0 ? `, ${matchStatus.errorCount} errors` : ''}.
                 </span>
               )}
             </div>
           )}
         </div>
-      </section>
+      </CinematicHero>
+
+      {error && (
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          {error}
+        </div>
+      )}
 
       {/* Sibling Series in Same Franchise */}
       {siblingSeries.length > 0 && (
         <section className="space-y-2.5">
-          <h2 className="text-xs font-semibold tracking-wider text-ink-subtle uppercase">
+          <h2 className="text-[11px] font-semibold tracking-wider text-ink-subtle uppercase">
             Also in {series.franchiseGroup}
           </h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {siblingSeries.map((sib) => (
               <Link
                 key={sib.id}
                 to={`/series/${encodeURIComponent(sib.id)}`}
-                className="inline-flex items-center gap-2 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent/60 hover:bg-card-hover"
+                className="inline-flex items-center gap-2 rounded-md border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-card-hover"
               >
                 <span>{sib.title}</span>
-                <span className="rounded bg-obsidian px-1.5 py-0.5 text-[10px] tabular-nums text-ink-subtle">
-                  {sib.issueCount}
-                </span>
+                <span className="tabular-nums text-[11px] text-ink-subtle">{sib.issueCount}</span>
               </Link>
             ))}
           </div>
         </section>
       )}
 
-      {/* Issues Grid */}
+      {/* Frameless Issues Poster Grid */}
       <section className="space-y-4">
-        <h2 className="text-base font-semibold text-ink">Issues</h2>
+        <div className="flex items-baseline justify-between border-b border-line/70 pb-2.5">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="font-display text-base font-semibold tracking-tight text-ink">Issues</h2>
+            <span className="text-xs tabular-nums text-ink-subtle">{issues.length}</span>
+          </div>
+        </div>
 
         {issues.length === 0 ? (
-          <p className="text-sm text-ink-muted">No readable issues were found in this series.</p>
+          <p className="text-xs text-ink-muted">No readable issues were found in this series.</p>
         ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-x-5">
             {issues.map((issue) => {
               const numLabel = formatIssueNumber(issue.issueNumberText);
               const prog = issue.progress ?? null;
@@ -558,28 +571,23 @@ export function SeriesDetailPage() {
               const isBusy = busyIssueId === issue.id;
 
               return (
-                <div
-                  key={issue.id}
-                  className="group flex flex-col overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/40"
-                >
+                <div key={issue.id} className="group flex flex-col">
                   <Link
                     to={`/read/${encodeURIComponent(issue.id)}`}
-                    className="relative aspect-[2/3] w-full overflow-hidden"
+                    className="sv-poster relative aspect-[2/3] w-full overflow-hidden rounded-md bg-card-elevated ring-1 ring-black/15"
                   >
-                    <CoverImage issueId={issue.id} alt={issue.title} />
+                    <CoverImage
+                      issueId={issue.id}
+                      alt={issue.title}
+                      imgClassName="group-hover:scale-[1.03]"
+                    />
                     {numLabel && (
-                      <span className="absolute top-2 left-2 rounded-md bg-accent/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-accent-fg shadow">
+                      <span className="sv-on-dark absolute top-2 left-2 rounded-sm bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white backdrop-blur-xs">
                         {numLabel}
                       </span>
                     )}
-                    <span className="absolute top-2 right-2 rounded-md bg-obsidian/80 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-ink-muted uppercase ring-1 ring-line backdrop-blur-sm">
-                      {issue.fileExtension}
-                    </span>
-                    <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] tabular-nums text-ink ring-1 ring-line backdrop-blur-sm">
-                      {issue.pageCount}p
-                    </span>
                     {(isRead || isReading) && (
-                      <div className="absolute inset-x-0 bottom-0 h-1 bg-black/60">
+                      <div className="absolute inset-x-0 bottom-0 h-[2px] bg-black/50">
                         <div
                           className={`h-full ${isRead ? 'bg-emerald-500' : 'bg-accent'}`}
                           style={{ width: `${pct}%` }}
@@ -588,93 +596,83 @@ export function SeriesDetailPage() {
                     )}
                   </Link>
 
-                  <div className="flex flex-1 flex-col justify-between gap-2 p-2.5 sm:p-3">
+                  <div className="mt-2 flex flex-1 flex-col justify-between gap-1.5">
                     <div>
                       <Link
                         to={`/read/${encodeURIComponent(issue.id)}`}
-                        className="line-clamp-2 text-xs font-medium leading-snug text-ink group-hover:text-accent-hover sm:text-sm"
+                        className="line-clamp-1 text-[13px] font-medium leading-snug text-ink transition-colors group-hover:text-accent-text"
                         title={issue.title}
                       >
                         {issue.title}
                       </Link>
-                      {(issue.releaseDate || issue.year || issue.volume !== null) && (
-                        <p className="mt-1 text-[11px] text-ink-subtle">
-                          {[issue.volume !== null ? `Vol. ${issue.volume}` : null, issue.year]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                      )}
+                      <p className="mt-0.5 truncate text-[11px] tabular-nums text-ink-subtle">
+                        {isRead ? (
+                          <span className="font-medium text-emerald-400">Read</span>
+                        ) : isReading ? (
+                          <span className="font-medium text-accent-text">
+                            p.{(prog?.currentPage ?? 0) + 1}/{issue.pageCount}
+                          </span>
+                        ) : (
+                          <span>{issue.pageCount} pp</span>
+                        )}
+                        {issue.year ? ` · ${issue.year}` : ''}
+                      </p>
                     </div>
 
-                    <div className="flex items-center justify-between gap-1 pt-0.5">
-                      {isRead ? (
-                        <span className="inline-flex items-center rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                          Read
-                        </span>
-                      ) : isReading ? (
-                        <span className="inline-flex items-center rounded-md bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-accent-hover">
-                          p.{(prog?.currentPage ?? 0) + 1}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center rounded-md bg-obsidian px-1.5 py-0.5 text-[10px] font-medium text-ink-subtle ring-1 ring-line">
-                          Unread
-                        </span>
-                      )}
-
-                      <div className="flex items-center gap-0.5">
-                        <DownloadIssueButton issueId={issue.id} />
-                        <button
-                          type="button"
-                          onClick={() => setInfoIssueId(issue.id)}
-                          title="Issue info & metadata"
-                          aria-label={`Info for ${issue.title}`}
-                          className="rounded-md p-1 text-ink-subtle transition-colors hover:bg-card-hover hover:text-ink"
-                        >
-                          <Info className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShelfTarget({ title: `${series.title} — ${issue.title}`, issueId: issue.id })
-                          }
-                          title="Add issue to shelf"
-                          aria-label={`Add ${issue.title} to shelf`}
-                          className="rounded-md p-1 text-ink-subtle transition-colors hover:bg-card-hover hover:text-ink"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleUpdateIssueMeta(issue.id, { isFavorite: !isFav })}
-                          title={isFav ? 'Remove favorite' : 'Favorite issue'}
-                          aria-label={isFav ? `Unfavorite ${issue.title}` : `Favorite ${issue.title}`}
-                          className={`rounded-md p-1 transition-colors ${
-                            isFav ? 'text-rose-400 hover:bg-rose-500/15' : 'text-ink-subtle hover:bg-card-hover hover:text-ink'
-                          }`}
-                        >
-                          <Heart className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => void handleToggleIssueRead(issue.id, isRead)}
-                          title={isRead ? 'Mark as unread' : 'Mark as read'}
-                          aria-label={isRead ? `Mark ${issue.title} unread` : `Mark ${issue.title} read`}
-                          className={`rounded-md p-1 transition-colors disabled:opacity-40 ${
-                            isRead
-                              ? 'text-emerald-400 hover:bg-emerald-500/15'
-                              : 'text-ink-subtle hover:bg-card-hover hover:text-ink'
-                          }`}
-                        >
-                          {isBusy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : isRead ? (
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                          ) : (
-                            <Circle className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </div>
+                    {/* Quiet action strip beneath poster (always reachable on touch, subtle on desktop) */}
+                    <div className="flex items-center gap-0.5 opacity-90 transition-opacity sm:opacity-65 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                      <DownloadIssueButton issueId={issue.id} />
+                      <button
+                        type="button"
+                        onClick={() => setInfoIssueId(issue.id)}
+                        title="Issue info & metadata"
+                        aria-label={`Info for ${issue.title}`}
+                        className="rounded-sm p-1 text-ink-subtle transition-colors hover:bg-card-hover hover:text-ink"
+                      >
+                        <Info className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShelfTarget({ title: `${series.title} — ${issue.title}`, issueId: issue.id })
+                        }
+                        title="Add issue to shelf"
+                        aria-label={`Add ${issue.title} to shelf`}
+                        className="rounded-sm p-1 text-ink-subtle transition-colors hover:bg-card-hover hover:text-ink"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleUpdateIssueMeta(issue.id, { isFavorite: !isFav })}
+                        title={isFav ? 'Remove favorite' : 'Favorite issue'}
+                        aria-label={isFav ? `Unfavorite ${issue.title}` : `Favorite ${issue.title}`}
+                        className={`rounded-sm p-1 transition-colors ${
+                          isFav ? 'text-rose-400 hover:bg-rose-500/15' : 'text-ink-subtle hover:bg-card-hover hover:text-ink'
+                        }`}
+                      >
+                        <Heart className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleToggleIssueRead(issue.id, isRead)}
+                        title={isRead ? 'Mark as unread' : 'Mark as read'}
+                        aria-label={isRead ? `Mark ${issue.title} unread` : `Mark ${issue.title} read`}
+                        className={`rounded-sm p-1 transition-colors disabled:opacity-40 ${
+                          isRead
+                            ? 'text-emerald-400 hover:bg-emerald-500/15'
+                            : 'text-ink-subtle hover:bg-card-hover hover:text-ink'
+                        }`}
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : isRead ? (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        ) : (
+                          <Circle className="h-3.5 w-3.5" />
+                        )}
+                      </button>
                     </div>
                   </div>
                 </div>

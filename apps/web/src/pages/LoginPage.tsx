@@ -33,12 +33,12 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-obsidian px-4 py-12">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-card p-7 shadow-2xl">
+      <div className="sv-panel w-full max-w-sm rounded-lg border border-line bg-card p-7 shadow-2xl">
         <BrandMark />
 
         <div className="mt-6">
-          <h1 className="text-xl font-semibold tracking-tight text-ink">Sign in</h1>
-          <p className="mt-1 text-sm text-ink-muted">Invite-only access to your comic library.</p>
+          <h1 className="font-display text-xl font-semibold tracking-tight text-ink">Sign in</h1>
+          <p className="mt-1 text-xs text-ink-muted">Invite-only access.</p>
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4">
@@ -60,7 +60,7 @@ export function LoginPage() {
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-line bg-obsidian px-3.5 py-2.5 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+              className="mt-1 w-full rounded-md border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
 
@@ -75,14 +75,14 @@ export function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-line bg-obsidian px-3.5 py-2.5 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+              className="mt-1 w-full rounded-md border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             Sign in

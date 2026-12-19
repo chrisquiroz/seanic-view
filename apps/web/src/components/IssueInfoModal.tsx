@@ -103,7 +103,7 @@ export function IssueInfoModal({
 
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
           <div className="flex gap-4">
-            <div className="w-28 shrink-0 overflow-hidden rounded-xl border border-line shadow-lg">
+            <div className="sv-poster w-28 shrink-0 overflow-hidden rounded-md bg-card-elevated ring-1 ring-black/15">
               <div className="aspect-[2/3]">
                 <CoverImage issueId={issue.id} alt={issue.title} />
               </div>
@@ -112,30 +112,32 @@ export function IssueInfoModal({
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {num && (
-                    <span className="rounded bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg">
+                    <span className="rounded-sm bg-accent/95 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-accent-fg">
                       {num}
                     </span>
                   )}
-                  <span className="rounded bg-obsidian px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted uppercase ring-1 ring-line">
+                  <span className="rounded-sm bg-obsidian px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted uppercase ring-1 ring-line">
                     {issue.fileExtension}
                   </span>
                   {sourceLabel && (
-                    <span className="rounded bg-obsidian px-1.5 py-0.5 text-[10px] font-medium text-ink-subtle ring-1 ring-line">
+                    <span className="rounded-sm bg-obsidian px-1.5 py-0.5 text-[10px] font-medium text-ink-subtle ring-1 ring-line">
                       {sourceLabel}
                     </span>
                   )}
                   {issue.metadataLocked && (
                     <span
                       title="Metadata locked against automatic overwrites"
-                      className="inline-flex items-center gap-0.5 rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-text"
+                      className="inline-flex items-center gap-0.5 rounded-sm bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-text"
                     >
                       <Lock className="h-2.5 w-2.5" />
                       Locked
                     </span>
                   )}
                 </div>
-                <h2 className="mt-2 text-base font-semibold leading-snug text-ink">{issue.title}</h2>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-subtle">
+                <h2 className="mt-2 font-display text-base font-semibold leading-snug text-ink">
+                  {issue.title}
+                </h2>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums text-ink-subtle">
                   <span>{issue.pageCount} pages</span>
                   {(issue.releaseDate || issue.year) && (
                     <span className="inline-flex items-center gap-1">
@@ -190,7 +192,7 @@ export function IssueInfoModal({
           </div>
 
           {/* Personal Rating */}
-          <div className="flex items-center justify-between rounded-xl border border-line bg-obsidian/50 px-3.5 py-2.5">
+          <div className="flex items-center justify-between rounded-md border border-line bg-obsidian/50 px-3.5 py-2.5">
             <span className="text-xs font-medium text-ink-muted">Your Rating</span>
             <StarRating
               value={meta.rating}

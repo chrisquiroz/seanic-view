@@ -43,20 +43,19 @@ export function SetupPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-obsidian px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-card p-7 shadow-2xl">
+      <div className="sv-panel w-full max-w-md rounded-lg border border-line bg-card p-7 shadow-2xl">
         <BrandMark />
 
         <div className="mt-6">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-hover ring-1 ring-inset ring-accent/25">
-            <ShieldCheck className="h-3.5 w-3.5" />
+          <div className="inline-flex items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text uppercase">
+            <ShieldCheck className="h-3 w-3" />
             First-Time Setup
           </div>
-          <h1 className="mt-3 text-xl font-semibold tracking-tight text-ink">
+          <h1 className="mt-3 font-display text-xl font-semibold tracking-tight text-ink">
             Create Administrator Account
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-            Set up the primary admin account for Seanic View. Once created, public sign-up is
-            permanently disabled and new members can only join via invite links.
+          <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+            Public sign-up is disabled once this account is created; invite members via single-use links.
           </p>
         </div>
 

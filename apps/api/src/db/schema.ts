@@ -7,7 +7,17 @@ export const users = sqliteTable('users', {
   passwordHash: text('password_hash').notNull(),
   role: text('role', { enum: ['ADMIN', 'MEMBER'] }).notNull(),
   themeId: text('theme_id', {
-    enum: ['modern-dark', 'tmnt', 'superman', 'spider-man', 'xmen-90s', 'sunday-funnies'],
+    enum: [
+      'modern-dark',
+      'tmnt',
+      'superman',
+      'spider-man',
+      'xmen-90s',
+      'sunday-funnies',
+      'gotham-noir',
+      'stark-hud',
+      'power-play',
+    ],
   })
     .notNull()
     .default('modern-dark'),

@@ -1,6 +1,6 @@
 import {
   ArrowLeft,
-  Check,
+  ChevronDown,
   FolderOpen,
   Heart,
   ImagePlus,
@@ -22,10 +22,11 @@ import type {
   LibraryViewMode,
   MediaFilter,
 } from '@seanic-view/shared';
+import { CinematicHero } from '../components/CinematicHero';
 import { CoverImage } from '../components/CoverImage';
 import { CoverUploadModal } from '../components/CoverUploadModal';
 import { useAuth } from '../context/AuthContext';
-import { api, ApiError, formatMediaTypeShort } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 
 const MEDIA_PILLS: Array<{ value: MediaFilter; label: string }> = [
   { value: 'ALL', label: 'All' },
@@ -55,7 +56,6 @@ export function LibraryPage() {
   const [error, setError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
-  // Admin cover upload & franchise description state
   const [coverModalTarget, setCoverModalTarget] = useState<{
     name: string;
     customCoverUrl: string | null;
@@ -89,7 +89,7 @@ export function LibraryPage() {
       const res = await api.library.listFranchises(mediaType);
       setFranchises(res.franchises);
     } catch {
-      // Non-blocking: keep previous list on transient error
+      // Non-blocking
     }
   }, [mediaType]);
 
@@ -167,49 +167,164 @@ export function LibraryPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header + Stacked Search & Franchise Dropdown */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          {activeFranchise ? (
+      {/* Cinematic Franchise Banner when viewing a Franchise */}
+      {activeFranchise && (
+        <CinematicHero
+          className="-mt-6"
+          backdropSrc={activeFranchiseInfo?.customCoverUrl ?? null}
+          backdropIssueId={activeFranchiseInfo?.coverIssueId ?? null}
+          poster={
+            <div className="sv-poster w-28 overflow-hidden rounded-md bg-card-elevated ring-1 ring-white/10 sm:w-32">
+              <div className="aspect-[2/3]">
+                <CoverImage
+                  issueId={activeFranchiseInfo?.coverIssueId ?? null}
+                  src={activeFranchiseInfo?.customCoverUrl ?? null}
+                  alt={activeFranchiseInfo?.name ?? activeFranchise}
+                />
+              </div>
+            </div>
+          }
+        >
+          <div className="space-y-2.5">
             <button
               type="button"
               onClick={() => updateParams({ franchise: null })}
-              className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-accent-hover transition-colors hover:text-ink"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               All Franchises
             </button>
-          ) : null}
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
-            {activeFranchiseInfo?.name ?? activeFranchise ?? 'Library'}
-          </h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            {loading
-              ? 'Loading collection…'
-              : activeFranchise
-                ? `${items.length} series in this franchise`
-                : `${items.length} ${items.length === 1 ? 'title' : 'titles'} shown`}
-          </p>
-        </div>
 
-        {/* Search Bar + Franchise Dropdown directly underneath */}
+            <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+              {activeFranchiseInfo?.name ?? activeFranchise}
+            </h1>
+
+            <p className="text-xs font-medium tabular-nums text-ink-muted">
+              Franchise
+              {activeFranchiseInfo
+                ? ` · ${activeFranchiseInfo.seriesCount} series · ${activeFranchiseInfo.issueCount} ${
+                    activeFranchiseInfo.issueCount === 1 ? 'issue' : 'issues'
+                  }`
+                : ` · ${items.length} series`}
+            </p>
+
+            {editingFranchiseDesc ? (
+              <div className="max-w-2xl space-y-2 pt-1">
+                <textarea
+                  rows={3}
+                  value={franchiseDescDraft}
+                  onChange={(e) => setFranchiseDescDraft(e.target.value)}
+                  placeholder="Franchise synopsis or reading notes…"
+                  className="w-full rounded-md border border-line bg-obsidian/90 px-3 py-2 text-xs leading-relaxed text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={savingFranchiseDesc}
+                    onClick={() => void handleSaveFranchiseDescription()}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-50"
+                  >
+                    {savingFranchiseDesc ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" />
+                    )}
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingFranchiseDesc}
+                    onClick={() => {
+                      setEditingFranchiseDesc(false);
+                      setFranchiseDescDraft(activeFranchiseInfo?.description ?? '');
+                    }}
+                    className="rounded-md border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : activeFranchiseInfo?.description ? (
+              <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-ink-muted">
+                {activeFranchiseInfo.description}
+              </p>
+            ) : null}
+
+            {isAdmin && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCoverModalTarget({
+                      name: activeFranchiseInfo?.name ?? activeFranchise,
+                      customCoverUrl: activeFranchiseInfo?.customCoverUrl ?? null,
+                      coverIssueId: activeFranchiseInfo?.coverIssueId ?? null,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/85 px-3 py-1.5 text-xs font-medium text-ink backdrop-blur-xs transition-colors hover:border-line-strong hover:bg-card-hover"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  Change Cover
+                </button>
+                {!editingFranchiseDesc && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFranchiseDescDraft(activeFranchiseInfo?.description ?? '');
+                      setEditingFranchiseDesc(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/85 px-3 py-1.5 text-xs font-medium text-ink backdrop-blur-xs transition-colors hover:border-line-strong hover:bg-card-hover"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    {activeFranchiseInfo?.description ? 'Edit Description' : 'Add Description'}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </CinematicHero>
+      )}
+
+      {/* Header + Unified Search & Franchise Filter Stack */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        {!activeFranchise ? (
+          <div className="flex items-baseline gap-2.5">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-[26px]">
+              Library
+            </h1>
+            {!loading && (
+              <span className="text-xs tabular-nums text-ink-subtle">
+                {items.length} {items.length === 1 ? 'title' : 'titles'}
+              </span>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-baseline gap-2">
+            <h2 className="font-display text-base font-semibold text-ink">Series</h2>
+            {!loading && (
+              <span className="text-xs tabular-nums text-ink-subtle">{items.length}</span>
+            )}
+          </div>
+        )}
+
+        {/* Unified Search Input + Franchise Dropdown directly underneath (Safeguard 4) */}
         <div className="flex w-full flex-col gap-2 lg:w-80">
           <div className="relative w-full">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-subtle" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
             <input
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search title, writer, artist, character, arc…"
+              placeholder="Search title, creator, character, arc…"
               aria-label="Search library"
-              className="w-full rounded-xl border border-line bg-card py-2.5 pr-9 pl-10 text-sm text-ink placeholder:text-ink-subtle transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+              className="h-9 w-full rounded-md border border-line bg-card pr-8 pl-9 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
             {searchInput && (
               <button
                 type="button"
                 onClick={() => setSearchInput('')}
                 aria-label="Clear search"
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-ink-subtle hover:text-ink"
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1 text-ink-subtle hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -224,7 +339,7 @@ export function LibraryPage() {
                   aria-label="Filter by franchise"
                   value={selectedDropdownValue}
                   onChange={(e) => updateParams({ franchise: e.target.value || null })}
-                  className="w-full appearance-none rounded-xl border border-line bg-card py-2 pr-8 pl-8 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="h-9 w-full appearance-none rounded-md border border-line bg-card pr-8 pl-9 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                 >
                   <option value="">All Franchises ({franchises.length})</option>
                   {activeFranchise && !activeFranchiseInfo && (
@@ -236,9 +351,7 @@ export function LibraryPage() {
                     </option>
                   ))}
                 </select>
-                <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[10px] text-ink-subtle">
-                  ▾
-                </span>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
               </div>
               {activeFranchise && (
                 <button
@@ -246,7 +359,7 @@ export function LibraryPage() {
                   onClick={() => updateParams({ franchise: null })}
                   title="Clear franchise filter"
                   aria-label="Clear franchise filter"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink-muted transition-colors hover:border-accent/60 hover:text-ink"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-card text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -256,125 +369,9 @@ export function LibraryPage() {
         </div>
       </div>
 
-      {/* Active Franchise Banner */}
-      {activeFranchise && (
-        <section className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-4 sm:flex-row sm:items-start sm:p-5">
-          <div className="w-24 shrink-0 self-center overflow-hidden rounded-xl border border-line shadow-md sm:w-28 sm:self-start">
-            <div className="aspect-[2/3]">
-              <CoverImage
-                issueId={activeFranchiseInfo?.coverIssueId ?? null}
-                src={activeFranchiseInfo?.customCoverUrl ?? null}
-                alt={activeFranchiseInfo?.name ?? activeFranchise}
-              />
-            </div>
-          </div>
-
-          <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent-text">
-                  <Layers className="h-3 w-3" />
-                  Franchise
-                </span>
-                {activeFranchiseInfo && (
-                  <span className="text-xs text-ink-muted">
-                    {activeFranchiseInfo.seriesCount} series ·{' '}
-                    {activeFranchiseInfo.issueCount}{' '}
-                    {activeFranchiseInfo.issueCount === 1 ? 'issue' : 'issues'}
-                  </span>
-                )}
-              </div>
-
-              <h2 className="mt-1.5 text-lg font-semibold text-ink">
-                {activeFranchiseInfo?.name ?? activeFranchise}
-              </h2>
-
-              {editingFranchiseDesc ? (
-                <div className="mt-2.5 space-y-2">
-                  <textarea
-                    rows={3}
-                    value={franchiseDescDraft}
-                    onChange={(e) => setFranchiseDescDraft(e.target.value)}
-                    placeholder="Add a short franchise description…"
-                    className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-xs leading-relaxed text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none"
-                  />
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={savingFranchiseDesc}
-                      onClick={() => void handleSaveFranchiseDescription()}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-50"
-                    >
-                      {savingFranchiseDesc ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Save className="h-3.5 w-3.5" />
-                      )}
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      disabled={savingFranchiseDesc}
-                      onClick={() => {
-                        setEditingFranchiseDesc(false);
-                        setFranchiseDescDraft(activeFranchiseInfo?.description ?? '');
-                      }}
-                      className="rounded-lg border border-line bg-obsidian px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : activeFranchiseInfo?.description ? (
-                <p className="mt-1.5 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-ink-muted">
-                  {activeFranchiseInfo.description}
-                </p>
-              ) : (
-                <p className="mt-1.5 text-xs text-ink-subtle">
-                  Showing all series grouped under this franchise.
-                </p>
-              )}
-            </div>
-
-            {isAdmin && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCoverModalTarget({
-                      name: activeFranchiseInfo?.name ?? activeFranchise,
-                      customCoverUrl: activeFranchiseInfo?.customCoverUrl ?? null,
-                      coverIssueId: activeFranchiseInfo?.coverIssueId ?? null,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent/60 hover:bg-card-hover hover:text-ink"
-                >
-                  <ImagePlus className="h-3.5 w-3.5" />
-                  Change Cover
-                </button>
-                {!editingFranchiseDesc && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFranchiseDescDraft(activeFranchiseInfo?.description ?? '');
-                      setEditingFranchiseDesc(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent/60 hover:bg-card-hover hover:text-ink"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    {activeFranchiseInfo?.description ? 'Edit Description' : 'Add Description'}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Media Type Pills */}
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by media type">
+      {/* Hairline Media Type Tabs & Grouping Switch */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by media type">
           {MEDIA_PILLS.map((pill) => {
             const active = mediaType === pill.value;
             return (
@@ -383,10 +380,10 @@ export function LibraryPage() {
                 type="button"
                 onClick={() => updateParams({ media: pill.value === 'ALL' ? null : pill.value })}
                 className={[
-                  'rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors',
+                  'rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
                   active
-                    ? 'bg-accent text-accent-fg shadow-sm'
-                    : 'border border-line bg-card text-ink-muted hover:border-line-strong hover:text-ink',
+                    ? 'bg-accent text-accent-fg'
+                    : 'text-ink-muted hover:bg-card-hover hover:text-ink',
                 ].join(' ')}
               >
                 {pill.label}
@@ -395,10 +392,9 @@ export function LibraryPage() {
           })}
         </div>
 
-        {/* Series / Franchise Toggle */}
         {!activeFranchise && (
           <div
-            className="inline-flex rounded-xl border border-line bg-card p-1"
+            className="inline-flex rounded-md border border-line bg-card p-0.5"
             role="group"
             aria-label="Browse grouping"
           >
@@ -406,10 +402,8 @@ export function LibraryPage() {
               type="button"
               onClick={() => updateParams({ view: null })}
               className={[
-                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
-                viewMode === 'series'
-                  ? 'bg-card-hover text-ink ring-1 ring-line-strong'
-                  : 'text-ink-muted hover:text-ink',
+                'inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors',
+                viewMode === 'series' ? 'bg-card-hover text-ink' : 'text-ink-muted hover:text-ink',
               ].join(' ')}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -419,10 +413,8 @@ export function LibraryPage() {
               type="button"
               onClick={() => updateParams({ view: 'franchise' })}
               className={[
-                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
-                viewMode === 'franchise'
-                  ? 'bg-card-hover text-ink ring-1 ring-line-strong'
-                  : 'text-ink-muted hover:text-ink',
+                'inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors',
+                viewMode === 'franchise' ? 'bg-card-hover text-ink' : 'text-ink-muted hover:text-ink',
               ].join(' ')}
             >
               <Layers className="h-3.5 w-3.5" />
@@ -434,35 +426,33 @@ export function LibraryPage() {
 
       {/* Error */}
       {error && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {error}
         </div>
       )}
 
-      {/* Grid */}
+      {/* Frameless Artwork-First Poster Grid */}
       {loading ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-x-5">
           {Array.from({ length: 12 }).map((_, idx) => (
-            <div key={idx} className="overflow-hidden rounded-xl border border-line bg-card">
-              <div className="aspect-[2/3] animate-pulse bg-card-elevated" />
-              <div className="space-y-2 p-3">
-                <div className="h-3.5 w-4/5 animate-pulse rounded bg-card-hover" />
-                <div className="h-3 w-1/2 animate-pulse rounded bg-card-elevated" />
-              </div>
+            <div key={idx} className="space-y-2">
+              <div className="aspect-[2/3] animate-pulse rounded-md bg-card-elevated" />
+              <div className="h-3.5 w-4/5 animate-pulse rounded-sm bg-card-hover" />
+              <div className="h-3 w-1/2 animate-pulse rounded-sm bg-card-elevated" />
             </div>
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-card/50 px-6 py-20 text-center">
-          <FolderOpen className="h-10 w-10 text-ink-subtle/70" strokeWidth={1.5} />
-          <h2 className="mt-4 text-base font-semibold text-ink">
-            {hasFilters ? 'No matching titles' : 'Your library is empty'}
+        <div className="sv-panel flex flex-col items-center justify-center rounded-lg border border-dashed border-line bg-card/50 px-6 py-20 text-center">
+          <FolderOpen className="h-8 w-8 text-ink-subtle/60" strokeWidth={1.5} />
+          <h2 className="mt-3 font-display text-base font-semibold text-ink">
+            {hasFilters ? 'No matching titles' : 'Library is empty'}
           </h2>
-          <p className="mt-1.5 max-w-md text-sm text-ink-muted">
+          <p className="mt-1 max-w-sm text-xs text-ink-muted">
             {hasFilters
-              ? 'Try clearing your search, franchise filter, or switching the media-type filter.'
+              ? 'Try clearing your search, franchise filter, or media filter.'
               : user?.role === 'ADMIN'
-                ? 'Add a comic, strip, or magazine folder in Admin Settings and click Scan Now to build your library.'
+                ? 'Add a folder in Admin Settings and run Scan Now.'
                 : 'Ask your administrator to add and scan a library folder.'}
           </p>
           {hasFilters ? (
@@ -473,22 +463,22 @@ export function LibraryPage() {
                 setDebouncedQuery('');
                 setSearchParams({});
               }}
-              className="mt-5 rounded-lg border border-line bg-card px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-card-hover"
+              className="mt-5 rounded-md border border-line bg-card px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-card-hover"
             >
               Reset filters
             </button>
           ) : user?.role === 'ADMIN' ? (
             <Link
               to="/admin"
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover"
+              className="mt-5 inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
             >
-              <Settings className="h-4 w-4" />
-              Open Admin Settings
+              <Settings className="h-3.5 w-3.5" />
+              Admin Settings
             </Link>
           ) : null}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-x-5">
           {items.map((item) => {
             if (item.kind === 'franchise') {
               const readCount = item.readIssueCount ?? 0;
@@ -499,14 +489,12 @@ export function LibraryPage() {
               const barWidth = isAllRead ? 100 : Math.max(pct, inProgCount > 0 ? 8 : 0);
 
               return (
-                <div
-                  key={`franchise-${item.name}`}
-                  className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-card text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/40"
-                >
+                <div key={`franchise-${item.name}`} className="group relative flex flex-col">
                   {isAdmin && (
                     <button
                       type="button"
                       onClick={(e) => {
+                        e.preventDefault();
                         e.stopPropagation();
                         setCoverModalTarget({
                           name: item.name,
@@ -516,7 +504,7 @@ export function LibraryPage() {
                       }}
                       title={`Change cover for ${item.name}`}
                       aria-label={`Change cover for ${item.name}`}
-                      className="sv-on-dark absolute top-2 right-2 z-10 rounded-lg bg-black/75 p-1.5 text-white/90 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus:opacity-100 hover:bg-accent hover:text-accent-fg"
+                      className="sv-on-dark absolute top-2 right-2 z-10 rounded-sm bg-black/75 p-1.5 text-white/90 opacity-100 backdrop-blur-xs transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:bg-accent hover:text-accent-fg"
                     >
                       <ImagePlus className="h-3.5 w-3.5" />
                     </button>
@@ -526,31 +514,18 @@ export function LibraryPage() {
                     onClick={() => updateParams({ franchise: item.name, view: 'franchise' })}
                     className="flex flex-1 flex-col text-left"
                   >
-                    <div className="relative aspect-[2/3] w-full overflow-hidden">
+                    <div className="sv-poster relative aspect-[2/3] w-full overflow-hidden rounded-md bg-card-elevated ring-1 ring-black/15">
                       <CoverImage
                         issueId={item.coverIssueId}
                         src={item.customCoverUrl ?? null}
                         alt={item.name}
+                        imgClassName="group-hover:scale-[1.03]"
                       />
-                      <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-accent/90 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent-fg uppercase shadow">
-                        <Layers className="h-2.5 w-2.5" />
-                        Franchise
-                      </span>
-                      {isAllRead ? (
-                        <span className="sv-on-dark absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
-                          <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
-                          Read
-                        </span>
-                      ) : hasProgress ? (
-                        <span className="absolute bottom-2.5 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg shadow">
-                          Reading
-                        </span>
-                      ) : null}
-                      <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-line backdrop-blur-sm">
+                      <span className="sv-on-dark absolute bottom-2 left-2 rounded-sm bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white backdrop-blur-xs">
                         {item.seriesCount} series
                       </span>
                       {hasProgress && (
-                        <div className="absolute inset-x-0 bottom-0 h-1 bg-black/60">
+                        <div className="absolute inset-x-0 bottom-0 h-[2px] bg-black/50">
                           <div
                             className={`h-full ${isAllRead ? 'bg-emerald-500' : 'bg-accent'}`}
                             style={{ width: `${barWidth}%` }}
@@ -558,11 +533,11 @@ export function LibraryPage() {
                         </div>
                       )}
                     </div>
-                    <div className="flex flex-1 flex-col justify-between p-3">
-                      <h3 className="line-clamp-2 text-sm font-medium leading-snug text-ink group-hover:text-accent-hover">
+                    <div className="mt-2 space-y-0.5">
+                      <h3 className="truncate text-[13px] font-medium leading-snug text-ink transition-colors group-hover:text-accent-text">
                         {item.name}
                       </h3>
-                      <p className="mt-1.5 text-xs text-ink-subtle">
+                      <p className="truncate text-[11px] tabular-nums text-ink-subtle">
                         {readCount > 0
                           ? `${readCount}/${item.issueCount} read`
                           : `${item.issueCount} ${item.issueCount === 1 ? 'issue' : 'issues'}`}
@@ -584,45 +559,30 @@ export function LibraryPage() {
               <Link
                 key={item.id}
                 to={`/series/${encodeURIComponent(item.id)}`}
-                className="group flex flex-col overflow-hidden rounded-xl border border-line bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg hover:shadow-black/40"
+                className="group flex flex-col"
               >
-                <div className="relative aspect-[2/3] w-full overflow-hidden">
+                <div className="sv-poster relative aspect-[2/3] w-full overflow-hidden rounded-md bg-card-elevated ring-1 ring-black/15">
                   <CoverImage
                     issueId={item.coverIssueId}
                     src={item.customCoverUrl ?? null}
                     alt={item.title}
+                    imgClassName="group-hover:scale-[1.03]"
                   />
-                  <span className="absolute top-2 left-2 rounded-md bg-obsidian/80 px-2 py-0.5 text-[10px] font-medium tracking-wide text-ink-muted uppercase ring-1 ring-line backdrop-blur-sm">
-                    {formatMediaTypeShort(item.mediaType)}
-                  </span>
                   {(item.userMeta?.isFavorite || item.userMeta?.rating) && (
-                    <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold text-ink ring-1 ring-line backdrop-blur-sm">
+                    <span className="sv-on-dark absolute top-2 right-2 inline-flex items-center gap-1 rounded-sm bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
                       {item.userMeta.isFavorite && (
                         <Heart className="h-2.5 w-2.5 fill-rose-400 text-rose-400" />
                       )}
                       {item.userMeta.rating && (
-                        <span className="inline-flex items-center gap-0.5 text-amber-300 tabular-nums">
+                        <span className="inline-flex items-center gap-0.5 tabular-nums text-amber-300">
                           <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
                           {item.userMeta.rating}
                         </span>
                       )}
                     </span>
                   )}
-                  {isAllRead ? (
-                    <span className="sv-on-dark absolute bottom-2.5 left-2 inline-flex items-center gap-0.5 rounded-md bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
-                      <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
-                      Read
-                    </span>
-                  ) : hasProgress ? (
-                    <span className="absolute bottom-2.5 left-2 rounded-md bg-accent/90 px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg shadow">
-                      Reading
-                    </span>
-                  ) : null}
-                  <span className="absolute right-2 bottom-2.5 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink ring-1 ring-line backdrop-blur-sm">
-                    {item.issueCount}
-                  </span>
                   {hasProgress && (
-                    <div className="absolute inset-x-0 bottom-0 h-1 bg-black/60">
+                    <div className="absolute inset-x-0 bottom-0 h-[2px] bg-black/50">
                       <div
                         className={`h-full ${isAllRead ? 'bg-emerald-500' : 'bg-accent'}`}
                         style={{ width: `${barWidth}%` }}
@@ -630,21 +590,22 @@ export function LibraryPage() {
                     </div>
                   )}
                 </div>
-                <div className="flex flex-1 flex-col justify-between p-3">
+                <div className="mt-2 space-y-0.5">
                   <h3
-                    className="line-clamp-2 text-sm font-medium leading-snug text-ink group-hover:text-accent-hover"
+                    className="truncate text-[13px] font-medium leading-snug text-ink transition-colors group-hover:text-accent-text"
                     title={item.title}
                   >
                     {item.title}
                   </h3>
-                  <p className="mt-1.5 truncate text-xs text-ink-subtle">
+                  <p className="truncate text-[11px] tabular-nums text-ink-subtle">
                     {readCount > 0 && !isAllRead
                       ? `${readCount}/${item.issueCount} read`
-                      : item.franchiseGroup && item.franchiseGroup.toLowerCase() !== item.title.toLowerCase()
-                        ? item.franchiseGroup
-                        : item.startYear
-                          ? String(item.startYear)
-                          : `${item.issueCount} ${item.issueCount === 1 ? 'issue' : 'issues'}`}
+                      : [
+                          `${item.issueCount} ${item.issueCount === 1 ? 'issue' : 'issues'}`,
+                          item.startYear ? String(item.startYear) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                   </p>
                 </div>
               </Link>

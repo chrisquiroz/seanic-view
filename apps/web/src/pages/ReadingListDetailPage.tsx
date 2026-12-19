@@ -22,6 +22,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { ReadingListItem, ReadingListSummary } from '@seanic-view/shared';
+import { CinematicHero } from '../components/CinematicHero';
 import { CoverImage } from '../components/CoverImage';
 import { DownloadIssueButton } from '../components/DownloadIssueButton';
 import { IssuePickerModal } from '../components/IssuePickerModal';
@@ -224,7 +225,7 @@ export function ReadingListDetailPage() {
           <ArrowLeft className="h-4 w-4" />
           Back to Reading Lists
         </Link>
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {error ?? 'Reading list not found'}
         </div>
       </div>
@@ -256,92 +257,95 @@ export function ReadingListDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link
-        to="/reading-lists"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink"
+      {/* Full-Bleed Cinematic Header */}
+      <CinematicHero
+        className="-mt-6"
+        backdropIssueId={list.coverIssueIds[0] ?? null}
+        poster={
+          list.coverIssueIds[0] ? (
+            <div className="sv-poster w-28 overflow-hidden rounded-md bg-card-elevated ring-1 ring-white/10 sm:w-36">
+              <div className="aspect-[2/3]">
+                <CoverImage issueId={list.coverIssueIds[0]} alt={list.name} />
+              </div>
+            </div>
+          ) : undefined
+        }
       >
-        <ArrowLeft className="h-4 w-4" />
-        Reading Lists
-      </Link>
+        <div className="space-y-3">
+          <Link
+            to="/reading-lists"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Reading Lists
+          </Link>
 
-      {/* Header Card */}
-      <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-ink">{list.name}</h1>
-              {list.isSharedWithAll ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent-hover ring-1 ring-accent/30">
-                  <Globe className="h-3 w-3" />
-                  Shared
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-obsidian px-2.5 py-0.5 text-[11px] font-medium text-ink-muted ring-1 ring-line">
-                  <Lock className="h-3 w-3" />
-                  Private
-                </span>
-              )}
-            </div>
-
-            {!list.isOwner && (
-              <p className="text-xs text-ink-subtle">
-                Shared by {list.ownerDisplayName ?? 'Admin'} · Read-only order — your reading progress is private.
-              </p>
-            )}
-
-            {list.description && (
-              <p className="max-w-3xl text-sm text-ink-muted">{list.description}</p>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-ink-muted">
-              <span className="rounded-md bg-obsidian px-2 py-0.5 font-medium ring-1 ring-line">
-                {list.totalCount} total
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+              {list.name}
+            </h1>
+            {list.isSharedWithAll ? (
+              <span className="inline-flex items-center gap-1 rounded-sm bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-text uppercase">
+                <Globe className="h-2.5 w-2.5" />
+                Shared
               </span>
-              <span className="rounded-md bg-obsidian px-2 py-0.5 font-medium text-emerald-300 ring-1 ring-line">
-                {list.matchedCount} matched
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-sm bg-card/80 px-2 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-line">
+                <Lock className="h-2.5 w-2.5" />
+                Private
               </span>
-              {list.missingCount > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 font-medium text-amber-300 ring-1 ring-amber-500/30">
-                  <AlertTriangle className="h-3 w-3" />
-                  {list.missingCount} missing
-                </span>
-              )}
-              {list.sourceFileName && (
-                <span className="truncate font-mono text-[11px] text-ink-subtle">
-                  {list.sourceFileName}
-                </span>
-              )}
-            </div>
+            )}
+          </div>
 
-            {/* Progress Bar */}
-            <div className="max-w-md pt-2">
-              <div className="mb-1 flex items-center justify-between text-xs text-ink-subtle">
-                <span className="tabular-nums">
-                  {list.readCount} of {list.matchedCount} matched issues read
-                </span>
-                <span className="font-semibold tabular-nums text-ink">{list.progressPercent}%</span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-obsidian ring-1 ring-line/60">
-                <div
-                  className={`h-full rounded-full transition-all ${
-                    list.progressPercent === 100 && list.matchedCount > 0
-                      ? 'bg-emerald-400'
-                      : 'bg-accent'
-                  }`}
-                  style={{ width: `${list.progressPercent}%` }}
-                />
-              </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-ink-muted">
+            <span className="font-medium">
+              {list.totalCount} total · {list.matchedCount} matched
+            </span>
+            {list.missingCount > 0 && (
+              <span className="inline-flex items-center gap-1 font-medium text-amber-300">
+                <AlertTriangle className="h-3 w-3" />
+                {list.missingCount} missing
+              </span>
+            )}
+            <span>
+              {list.readCount}/{list.matchedCount} read ({list.progressPercent}%)
+            </span>
+            {!list.isOwner && list.ownerDisplayName && (
+              <span className="text-ink-subtle">By {list.ownerDisplayName}</span>
+            )}
+            {list.sourceFileName && (
+              <span className="truncate font-mono text-[11px] text-ink-subtle">
+                {list.sourceFileName}
+              </span>
+            )}
+          </div>
+
+          {list.description && (
+            <p className="max-w-3xl text-sm leading-relaxed text-ink-muted">{list.description}</p>
+          )}
+
+          {/* Razor-thin progress bar */}
+          <div className="max-w-md">
+            <div className="h-[2px] w-full overflow-hidden bg-line/80">
+              <div
+                className={`h-full transition-all ${
+                  list.progressPercent === 100 && list.matchedCount > 0
+                    ? 'bg-emerald-500'
+                    : 'bg-accent'
+                }`}
+                style={{ width: `${list.progressPercent}%` }}
+              />
             </div>
           </div>
 
           {/* Actions */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             {list.resumeIssueId && (
               <Link
                 to={`/read/${encodeURIComponent(list.resumeIssueId)}?listId=${encodeURIComponent(list.id)}`}
-                className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+                className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
               >
-                <Play className="h-4 w-4 fill-current" />
+                <Play className="h-3.5 w-3.5 fill-current" />
                 {resumeLabel}
               </Link>
             )}
@@ -372,10 +376,10 @@ export function ReadingListDetailPage() {
                           `Queued ${next5Unread.length} unread ${next5Unread.length === 1 ? 'issue' : 'issues'} for offline download.`
                         );
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-obsidian px-3 py-2 text-xs font-semibold text-ink hover:bg-card-hover"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/85 px-3 py-2 text-xs font-medium text-ink backdrop-blur-xs hover:bg-card-hover"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      Download Next {next5Unread.length} Unread
+                      Download Next {next5Unread.length}
                     </button>
                   )}
                   {allUndownloaded.length > next5Unread.length && (
@@ -395,7 +399,7 @@ export function ReadingListDetailPage() {
                           `Queued ${allUndownloaded.length} matched issues for offline download.`
                         );
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted hover:bg-card-hover hover:text-ink"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/85 px-3 py-2 text-xs font-medium text-ink-muted backdrop-blur-xs hover:bg-card-hover hover:text-ink"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Download Arc ({allUndownloaded.length})
@@ -410,7 +414,7 @@ export function ReadingListDetailPage() {
                 <button
                   type="button"
                   onClick={() => setAddPickerOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-obsidian px-3 py-2 text-xs font-semibold text-ink hover:bg-card-hover"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/85 px-3 py-2 text-xs font-medium text-ink backdrop-blur-xs hover:bg-card-hover"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add Issue
@@ -420,7 +424,7 @@ export function ReadingListDetailPage() {
                     type="button"
                     disabled={rematching}
                     onClick={() => void handleRematch()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/15 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-200 hover:bg-amber-500/15 disabled:opacity-50"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${rematching ? 'animate-spin' : ''}`} />
                     Re-match Missing
@@ -435,33 +439,33 @@ export function ReadingListDetailPage() {
                     setEditOpen(true);
                   }}
                   title="Edit list details"
-                  className="rounded-xl border border-line bg-obsidian p-2 text-ink-muted hover:bg-card-hover hover:text-ink"
+                  className="rounded-md border border-line bg-card/85 p-2 text-ink-muted backdrop-blur-xs hover:bg-card-hover hover:text-ink"
                 >
-                  <Pencil className="h-4 w-4" />
+                  <Pencil className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   disabled={deleting}
                   onClick={() => void handleDeleteList()}
                   title="Delete list"
-                  className="rounded-xl border border-line bg-obsidian p-2 text-ink-muted hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-40"
+                  className="rounded-md border border-line bg-card/85 p-2 text-ink-muted backdrop-blur-xs hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-40"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </>
             )}
           </div>
         </div>
-      </section>
+      </CinematicHero>
 
       {notice && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-200">
+        <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-200">
           {notice}
         </div>
       )}
 
       {error && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
           {error}
         </div>
       )}
@@ -469,7 +473,7 @@ export function ReadingListDetailPage() {
       {/* Filter Bar */}
       {items.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center rounded-xl border border-line bg-card p-1">
+          <div className="inline-flex items-center rounded-md border border-line bg-card p-0.5">
             {(
               [
                 ['all', `All (${list.totalCount})`],
@@ -481,7 +485,7 @@ export function ReadingListDetailPage() {
                 key={mode}
                 type="button"
                 onClick={() => setFilter(mode)}
-                className={`rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-sm px-3 py-1 text-xs font-medium tabular-nums transition-colors ${
                   filter === mode ? 'bg-accent text-accent-fg' : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -498,8 +502,8 @@ export function ReadingListDetailPage() {
 
       {/* Timeline */}
       {items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-card/50 px-6 py-12 text-center">
-          <p className="text-sm font-medium text-ink">This reading list is empty</p>
+        <div className="sv-panel rounded-lg border border-dashed border-line bg-card/50 px-6 py-12 text-center">
+          <p className="font-display text-sm font-semibold text-ink">Reading list is empty</p>
           <p className="mt-1 text-xs text-ink-muted">
             {list.isOwner
               ? 'Click "Add Issue" above to start building your reading order.'
@@ -507,11 +511,11 @@ export function ReadingListDetailPage() {
           </p>
         </div>
       ) : visibleRows.length === 0 ? (
-        <div className="rounded-2xl border border-line bg-card/50 px-6 py-10 text-center text-xs text-ink-muted">
+        <div className="sv-panel rounded-lg border border-line bg-card/50 px-6 py-10 text-center text-xs text-ink-muted">
           No {filter} issues in this reading list.
         </div>
       ) : (
-        <ol className="space-y-2">
+        <ol className="space-y-1.5">
           {visibleRows.map(({ item, overallIdx }) => {
             const isMatched = item.matchStatus === 'MATCHED' && item.issue && item.series;
             const isDragging = draggedItemId === item.id;
@@ -542,9 +546,9 @@ export function ReadingListDetailPage() {
                   setDraggedItemId(null);
                   setDragOverItemId(null);
                 }}
-                className={`flex items-center gap-3 rounded-xl border p-2.5 transition-all sm:p-3 ${
+                className={`flex items-center gap-3 rounded-lg border p-2.5 transition-all sm:p-3 ${
                   isMatched
-                    ? 'border-line bg-card hover:border-line-strong'
+                    ? 'sv-panel border-line bg-card hover:border-line-strong'
                     : 'border-dashed border-amber-500/35 bg-amber-500/[0.04]'
                 } ${isDragging ? 'opacity-45' : ''} ${isDragOver ? 'ring-2 ring-accent' : ''}`}
               >
@@ -780,25 +784,25 @@ export function ReadingListDetailPage() {
       {/* Edit Modal */}
       {editOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-list-title"
           onClick={() => setEditOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-line bg-card p-5 shadow-2xl sm:p-6"
+            className="sv-panel w-full max-w-md rounded-lg border border-line bg-card p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h2 id="edit-list-title" className="text-lg font-semibold text-ink">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <h2 id="edit-list-title" className="font-display text-base font-semibold text-ink">
                 Edit Reading List
               </h2>
               <button
                 type="button"
                 onClick={() => setEditOpen(false)}
                 aria-label="Close modal"
-                className="rounded-lg p-1.5 text-ink-muted hover:bg-card-hover hover:text-ink"
+                className="rounded-md p-1 text-ink-muted hover:bg-card-hover hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -815,7 +819,7 @@ export function ReadingListDetailPage() {
                   maxLength={140}
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+                  className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                 />
               </div>
               <div>
@@ -828,17 +832,17 @@ export function ReadingListDetailPage() {
                   maxLength={500}
                   value={editDesc}
                   onChange={(e) => setEditDesc(e.target.value)}
-                  className="w-full resize-none rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
+                  className="w-full resize-none rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                 />
               </div>
               {isAdmin && (
-                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-obsidian/60 px-3.5 py-2.5">
-                  <div className="flex items-start gap-2.5">
-                    <Globe className="mt-0.5 h-4 w-4 shrink-0 text-accent-hover" />
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-line bg-obsidian/60 px-3 py-2.5">
+                  <div className="flex items-start gap-2">
+                    <Globe className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" />
                     <div>
-                      <p className="text-xs font-semibold text-ink">Share with all users</p>
+                      <p className="text-xs font-medium text-ink">Share with all users</p>
                       <p className="text-[11px] text-ink-subtle">
-                        Members see a read-only copy while keeping private progress.
+                        Read-only order; progress stays private.
                       </p>
                     </div>
                   </div>
@@ -854,14 +858,14 @@ export function ReadingListDetailPage() {
                 <button
                   type="button"
                   onClick={() => setEditOpen(false)}
-                  className="rounded-xl border border-line bg-obsidian px-4 py-2 text-xs font-semibold text-ink-muted hover:bg-card-hover hover:text-ink"
+                  className="rounded-md border border-line bg-obsidian px-3.5 py-2 text-xs font-medium text-ink-muted hover:bg-card-hover hover:text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingEdit || !editName.trim()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
                 >
                   {savingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Save Changes

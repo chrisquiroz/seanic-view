@@ -1,9 +1,10 @@
 /* ============================================================================
- * Seanic View — Modular 6-Theme Token Definitions
+ * Seanic View — Modular 9-Theme Token Definitions & Editorial Surface System
  * Adding a new theme: add one `[data-theme="<id>"]` block here and register
  * its metadata in `apps/web/src/themes/registry.ts` (plus `ThemeIdSchema`).
  * ========================================================================== */
 
+/* 1. Modern Dark (Default) */
 :root,
 [data-theme="modern-dark"] {
   --sv-bg: #0b0d12;
@@ -30,6 +31,8 @@
   --sv-card-border-width: 1px;
   --sv-card-border-color: var(--sv-border);
   --sv-card-shadow: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.65);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.8);
 }
 
 /* 2. TMNT — Sewer Ooze */
@@ -64,10 +67,12 @@
     #a855f7 50% 75%,
     #f97316 75% 100%
   );
-  --sv-strip-height: 3px;
+  --sv-strip-height: 2px;
   --sv-card-border-width: 1px;
   --sv-card-border-color: var(--sv-border);
   --sv-card-shadow: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.72);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.85);
 }
 
 /* 3. Superman — Fortress Navy */
@@ -92,10 +97,12 @@
   --sv-success: #22c55e;
   --sv-warning: #facc15;
   --sv-strip-gradient: linear-gradient(90deg, #2563eb 0%, #dc2626 60%, #facc15 100%);
-  --sv-strip-height: 3px;
+  --sv-strip-height: 2px;
   --sv-card-border-width: 1px;
   --sv-card-border-color: var(--sv-border);
   --sv-card-shadow: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(2, 6, 20, 0.75);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(2, 6, 20, 0.9);
 }
 
 /* 4. Spider-Man — Web-Slinger */
@@ -120,10 +127,12 @@
   --sv-success: #22c55e;
   --sv-warning: #f59e0b;
   --sv-strip-gradient: linear-gradient(90deg, #e11d48 0%, #e11d48 65%, #38bdf8 100%);
-  --sv-strip-height: 3px;
+  --sv-strip-height: 2px;
   --sv-card-border-width: 1px;
   --sv-card-border-color: var(--sv-border);
   --sv-card-shadow: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.72);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.85);
 }
 
 /* 5. X-Men '90s — Mutant Gold (bold comic-panel borders) */
@@ -148,10 +157,12 @@
   --sv-success: #22c55e;
   --sv-warning: #facc15;
   --sv-strip-gradient: linear-gradient(90deg, #facc15 0 70%, #dc2626 70% 100%);
-  --sv-strip-height: 3px;
+  --sv-strip-height: 2px;
   --sv-card-border-width: 2px;
   --sv-card-border-color: #2f4e9e;
   --sv-card-shadow: 3px 3px 0 0 rgba(3, 8, 22, 0.85);
+  --sv-poster-shadow: 3px 3px 0 0 rgba(3, 8, 22, 0.85);
+  --sv-poster-shadow-hover: 4px 4px 0 0 rgba(250, 204, 21, 0.45);
 }
 
 /* 6. Sunday Funnies — Light Vintage Newsprint */
@@ -182,14 +193,158 @@
     #ffd500 50% 75%,
     #1a1917 75% 100%
   );
-  --sv-strip-height: 3px;
+  --sv-strip-height: 2px;
   --sv-card-border-width: 2px;
   --sv-card-border-color: #2a2724;
   --sv-card-shadow: 3px 3px 0 0 #2a2724;
+  --sv-poster-shadow: 3px 3px 0 0 #2a2724;
+  --sv-poster-shadow-hover: 4px 4px 0 0 #2a2724;
+}
+
+/* 7. Gotham Noir — Batman · Midnight Vigilante */
+[data-theme="gotham-noir"] {
+  --sv-bg: #07080b;
+  --sv-surface: #101218;
+  --sv-surface-hover: #171a23;
+  --sv-surface-elevated: #151821;
+  --sv-border: #1f2430;
+  --sv-border-strong: #32394a;
+  --sv-text: #f4f4f0;
+  --sv-text-muted: #9ea3b0;
+  --sv-text-subtle: #6b7180;
+  --sv-accent: #f59e0b;
+  --sv-accent-hover: #fbbf24;
+  --sv-accent-fg: #09090b;
+  --sv-accent-text: #fbbf24;
+  --sv-accent-soft: rgba(245, 158, 11, 0.14);
+  --sv-accent-secondary: #94a3b8;
+  --sv-highlight: #fbbf24;
+  --sv-danger: #ef4444;
+  --sv-success: #22c55e;
+  --sv-warning: #f59e0b;
+  --sv-strip-gradient: linear-gradient(90deg, #f59e0b 0%, #d97706 42%, transparent 100%);
+  --sv-strip-height: 2px;
+  --sv-card-border-width: 1px;
+  --sv-card-border-color: var(--sv-border);
+  --sv-card-shadow: none;
+  --sv-poster-shadow: 0 12px 26px -10px rgba(0, 0, 0, 0.85);
+  --sv-poster-shadow-hover: 0 20px 36px -10px rgba(0, 0, 0, 0.95);
+}
+
+/* 8. Stark HUD — Avengers · Titanium & Arc */
+[data-theme="stark-hud"] {
+  --sv-bg: #0a0d11;
+  --sv-surface: #131820;
+  --sv-surface-hover: #1a212c;
+  --sv-surface-elevated: #181f2a;
+  --sv-border: #26303d;
+  --sv-border-strong: #3a495c;
+  --sv-text: #eef2f7;
+  --sv-text-muted: #98a6b8;
+  --sv-text-subtle: #67778c;
+  --sv-accent: #dc2626;
+  --sv-accent-hover: #ef4444;
+  --sv-accent-fg: #ffffff;
+  --sv-accent-text: #22d3ee;
+  --sv-accent-soft: rgba(6, 182, 212, 0.14);
+  --sv-accent-secondary: #06b6d4;
+  --sv-highlight: #22d3ee;
+  --sv-danger: #f87171;
+  --sv-success: #22c55e;
+  --sv-warning: #f59e0b;
+  --sv-strip-gradient: linear-gradient(90deg, #dc2626 0 62%, #06b6d4 62% 100%);
+  --sv-strip-height: 2px;
+  --sv-card-border-width: 1px;
+  --sv-card-border-color: var(--sv-border);
+  --sv-card-shadow: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.75);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.9);
+}
+
+/* 9. Power Play '91 — Nintendo Power · 90s Print Zine */
+[data-theme="power-play"] {
+  --sv-bg: #121216;
+  --sv-surface: #1b1b22;
+  --sv-surface-hover: #24242e;
+  --sv-surface-elevated: #22222c;
+  --sv-border: #2f2f3d;
+  --sv-border-strong: #46465c;
+  --sv-text: #f3f3f6;
+  --sv-text-muted: #a6a6b8;
+  --sv-text-subtle: #78788c;
+  --sv-accent: #e60012;
+  --sv-accent-hover: #ff1f30;
+  --sv-accent-fg: #ffffff;
+  --sv-accent-text: #9d90ff;
+  --sv-accent-soft: rgba(124, 108, 246, 0.16);
+  --sv-accent-secondary: #7c6cf6;
+  --sv-highlight: #9d90ff;
+  --sv-danger: #ff4757;
+  --sv-success: #22c55e;
+  --sv-warning: #facc15;
+  --sv-strip-gradient: linear-gradient(90deg, #e60012 0 55%, #7c6cf6 55% 100%);
+  --sv-strip-height: 2px;
+  --sv-card-border-width: 1px;
+  --sv-card-border-color: var(--sv-border);
+  --sv-card-shadow: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.72);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.85);
 }
 
 /* ============================================================================
- * Theme Personality Accents (subtle CSS-only patterns & comic-panel borders)
+ * Editorial Surface & Poster Primitives
+ * ========================================================================== */
+
+.sv-panel {
+  border-width: var(--sv-card-border-width, 1px);
+  border-color: var(--sv-card-border-color, var(--sv-border));
+  box-shadow: var(--sv-card-shadow, none);
+}
+
+.sv-poster {
+  box-shadow: var(--sv-poster-shadow);
+  transition: box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.group:hover .sv-poster,
+.sv-poster:hover {
+  box-shadow: var(--sv-poster-shadow-hover);
+}
+
+[data-theme="xmen-90s"] .sv-poster,
+[data-theme="sunday-funnies"] .sv-poster {
+  border: 1.5px solid var(--sv-card-border-color);
+}
+
+/* Cinematic Hero Backdrop & Contrast-Safe Scrim (Safeguard 2) */
+.sv-hero-backdrop {
+  opacity: 0.34;
+}
+
+.sv-hero-scrim {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--sv-bg) 42%, transparent) 0%,
+    color-mix(in srgb, var(--sv-bg) 76%, transparent) 62%,
+    var(--sv-bg) 100%
+  );
+}
+
+[data-theme-mode="light"] .sv-hero-backdrop {
+  opacity: 0.16;
+}
+
+[data-theme-mode="light"] .sv-hero-scrim {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--sv-bg) 78%, transparent) 0%,
+    color-mix(in srgb, var(--sv-bg) 90%, transparent) 62%,
+    var(--sv-bg) 100%
+  );
+}
+
+/* ============================================================================
+ * Theme Personality Accents (subtle CSS-only header textures)
  * ========================================================================== */
 
 .sv-accent-strip {
@@ -213,12 +368,35 @@
   background-size: 10px 10px;
 }
 
-/* Subtle royal-blue radial glow in Superman sidebar/header */
+/* Subtle royal-blue radial sheen in Superman sidebar/header */
 [data-theme="superman"] .sv-themed-header {
-  background-image: radial-gradient(circle at 0% 0%, rgba(37, 99, 235, 0.24), transparent 70%);
+  background-image: radial-gradient(circle at 0% 0%, rgba(37, 99, 235, 0.22), transparent 70%);
 }
 
-/* Subtle 4-bandana color accent cycling for TMNT tags */
+/* Subtle rain-slicked amber spotlight sheen in Gotham Noir */
+[data-theme="gotham-noir"] .sv-themed-header {
+  background-image: radial-gradient(circle at 12% 0%, rgba(245, 158, 11, 0.14), transparent 68%);
+}
+
+/* Subtle precision HUD hairline grid in Stark HUD */
+[data-theme="stark-hud"] .sv-themed-header {
+  background-image:
+    linear-gradient(rgba(6, 182, 212, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(6, 182, 212, 0.06) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Subtle diagonal cartridge stripe sheen in Power Play '91 */
+[data-theme="power-play"] .sv-themed-header {
+  background-image: linear-gradient(
+    135deg,
+    rgba(230, 0, 18, 0.09) 0%,
+    transparent 45%,
+    rgba(124, 108, 246, 0.09) 100%
+  );
+}
+
+/* Subtle 4-bandana color accent dots for TMNT */
 [data-theme="tmnt"] .sv-bandana-chips {
   display: inline-flex;
   align-items: center;
@@ -226,28 +404,9 @@
 }
 [data-theme="tmnt"] .sv-bandana-chips span {
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 9999px;
-}
-
-/* Bold comic-panel card borders for X-Men '90s & Sunday Funnies (excluding reader chrome) */
-[data-theme="xmen-90s"] .rounded-2xl.border.bg-card,
-[data-theme="sunday-funnies"] .rounded-2xl.border.bg-card {
-  border-width: var(--sv-card-border-width);
-  border-color: var(--sv-card-border-color);
-  box-shadow: var(--sv-card-shadow);
-}
-
-[data-theme="xmen-90s"] .rounded-xl.border.bg-card,
-[data-theme="sunday-funnies"] .rounded-xl.border.bg-card {
-  border-width: 1.5px;
-  border-color: var(--sv-card-border-color);
-  box-shadow: 2px 2px 0 0 rgba(42, 39, 36, 0.35);
-}
-
-[data-theme="xmen-90s"] .rounded-xl.border.bg-card {
-  box-shadow: 2px 2px 0 0 rgba(3, 8, 22, 0.7);
 }
 
 [data-theme="sunday-funnies"] aside.border-r,
@@ -289,11 +448,6 @@
   color: #15803d;
 }
 
-/* Crisp warm-ink focus/border contrast on light backgrounds */
-[data-theme-mode="light"] .hover\:shadow-black\/40:hover {
-  box-shadow: 4px 4px 0 0 rgba(42, 39, 36, 0.85);
-}
-
 /* ============================================================================
  * Dark-Room Flagship Reader Isolation & `.sv-on-dark` Cover Scrim Protection
  * ========================================================================== */
@@ -317,7 +471,8 @@
   color-scheme: dark;
 }
 
-.sv-reader-root .rounded-2xl.border.bg-card,
+.sv-reader-root .sv-panel,
+.sv-reader-root .rounded-lg.border.bg-card,
 .sv-reader-root .rounded-xl.border.bg-card {
   border-width: 1px;
   border-color: var(--sv-border);

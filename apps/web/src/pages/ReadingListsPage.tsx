@@ -20,7 +20,7 @@ function ListMosaicCover({ coverIssueIds, name }: { coverIssueIds: string[]; nam
   if (coverIssueIds.length === 0) {
     return (
       <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-card-elevated to-obsidian text-ink-subtle">
-        <ListOrdered className="h-7 w-7 opacity-60" strokeWidth={1.5} />
+        <ListOrdered className="h-6 w-6 opacity-50" strokeWidth={1.5} />
         <span className="max-w-[80%] truncate text-xs font-medium text-ink-muted">{name}</span>
       </div>
     );
@@ -28,7 +28,11 @@ function ListMosaicCover({ coverIssueIds, name }: { coverIssueIds: string[]; nam
   if (coverIssueIds.length === 1) {
     return (
       <div className="aspect-[4/3] w-full overflow-hidden">
-        <CoverImage issueId={coverIssueIds[0]!} alt={name} />
+        <CoverImage
+          issueId={coverIssueIds[0]!}
+          alt={name}
+          imgClassName="group-hover:scale-[1.03]"
+        />
       </div>
     );
   }
@@ -41,7 +45,7 @@ function ListMosaicCover({ coverIssueIds, name }: { coverIssueIds: string[]; nam
             <CoverImage issueId={id} alt={name} />
           </div>
         ) : (
-          <div key={`empty-${idx}`} className="bg-card-hover" />
+          <div key={`empty-${idx}`} className="bg-card-elevated" />
         )
       )}
     </div>
@@ -107,22 +111,23 @@ export function ReadingListsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Reading Lists</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Build crossover orders or import ComicRack <code className="rounded bg-card px-1.5 py-0.5 text-xs ring-1 ring-line">.cbl</code> files.
-            Your reading progress is always private.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2.5">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-[26px]">
+            Reading Lists
+          </h1>
+          {!loading && (
+            <span className="text-xs tabular-nums text-ink-subtle">{lists.length}</span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-line bg-card px-3.5 py-2 text-sm font-semibold text-ink transition-colors hover:bg-card-hover"
+            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-card-hover"
           >
-            <Upload className="h-4 w-4 text-accent-hover" />
+            <Upload className="h-3.5 w-3.5 text-accent-text" />
             Import .cbl
           </button>
           <button
@@ -134,49 +139,47 @@ export function ReadingListsPage() {
               setCreateError(null);
               setCreateOpen(true);
             }}
-            className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             New List
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="flex h-48 items-center justify-center gap-2 text-sm text-ink-muted">
-          <Loader2 className="h-5 w-5 animate-spin text-accent" />
+        <div className="flex h-48 items-center justify-center gap-2 text-xs text-ink-muted">
+          <Loader2 className="h-4 w-4 animate-spin text-accent" />
           Loading reading lists…
         </div>
       ) : lists.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-card/50 px-6 py-16 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent-hover ring-1 ring-accent/25">
-            <ListOrdered className="h-6 w-6" />
-          </div>
-          <h2 className="mt-4 text-base font-semibold text-ink">No reading lists yet</h2>
-          <p className="mt-1 max-w-md text-sm text-ink-muted">
-            Import a <code className="text-xs text-ink">.cbl</code> crossover order like <em>Civil War</em> or create a custom list to step seamlessly across multiple series in the reader.
+        <div className="sv-panel flex flex-col items-center justify-center rounded-lg border border-dashed border-line bg-card/50 px-6 py-16 text-center">
+          <ListOrdered className="h-8 w-8 text-ink-subtle/60" strokeWidth={1.5} />
+          <h2 className="mt-3 font-display text-base font-semibold text-ink">No reading lists yet</h2>
+          <p className="mt-1 max-w-sm text-xs text-ink-muted">
+            Import a <code className="font-mono text-ink">.cbl</code> crossover order or create a manual list.
           </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover"
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
             >
-              <Upload className="h-4 w-4" />
+              <Upload className="h-3.5 w-3.5" />
               Import .cbl
             </button>
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold text-ink hover:bg-card-hover"
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card px-3.5 py-2 text-xs font-medium text-ink hover:bg-card-hover"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               New List
             </button>
           </div>
@@ -187,66 +190,56 @@ export function ReadingListsPage() {
             <Link
               key={list.id}
               to={`/reading-lists/${encodeURIComponent(list.id)}`}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-card transition-all hover:-translate-y-0.5 hover:border-accent/50"
+              className="sv-panel group flex flex-col overflow-hidden rounded-lg border border-line bg-card transition-colors hover:border-line-strong"
             >
               <div className="relative">
                 <ListMosaicCover coverIssueIds={list.coverIssueIds} name={list.name} />
-                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                <div className="absolute top-2 left-2">
                   {list.isSharedWithAll ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-obsidian/85 px-2 py-0.5 text-[10px] font-semibold text-accent-hover ring-1 ring-accent/40 backdrop-blur-sm">
+                    <span className="sv-on-dark inline-flex items-center gap-1 rounded-sm bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
                       <Globe className="h-2.5 w-2.5" />
                       Shared
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-obsidian/85 px-2 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-line backdrop-blur-sm">
+                    <span className="sv-on-dark inline-flex items-center gap-1 rounded-sm bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white/85 backdrop-blur-xs">
                       <Lock className="h-2.5 w-2.5" />
                       Private
                     </span>
                   )}
                 </div>
+                <div className="absolute inset-x-0 bottom-0 h-[2px] bg-black/50">
+                  <div
+                    className={`h-full transition-all ${
+                      list.progressPercent === 100 && list.matchedCount > 0
+                        ? 'bg-emerald-500'
+                        : 'bg-accent'
+                    }`}
+                    style={{ width: `${list.progressPercent}%` }}
+                  />
+                </div>
               </div>
 
-              <div className="flex flex-1 flex-col p-4">
-                <h2 className="truncate text-sm font-semibold text-ink group-hover:text-accent-hover">
+              <div className="flex flex-1 flex-col p-3.5">
+                <h2 className="truncate font-display text-sm font-semibold text-ink group-hover:text-accent-text">
                   {list.name}
                 </h2>
                 {list.description ? (
-                  <p className="mt-1 line-clamp-2 text-xs text-ink-muted">{list.description}</p>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-ink-muted">{list.description}</p>
                 ) : !list.isOwner && list.ownerDisplayName ? (
-                  <p className="mt-1 text-xs text-ink-subtle">By {list.ownerDisplayName}</p>
+                  <p className="mt-0.5 text-xs text-ink-subtle">By {list.ownerDisplayName}</p>
                 ) : null}
 
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="rounded-md bg-obsidian px-2 py-0.5 font-medium text-ink-muted ring-1 ring-line">
-                    {list.matchedCount} matched
+                <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-[11px] tabular-nums text-ink-subtle">
+                  <span>
+                    {list.readCount}/{list.matchedCount} read
+                    {list.missingCount > 0 ? (
+                      <span className="ml-1.5 inline-flex items-center gap-0.5 text-amber-300">
+                        <AlertTriangle className="h-2.5 w-2.5" />
+                        {list.missingCount} missing
+                      </span>
+                    ) : null}
                   </span>
-                  {list.missingCount > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 font-medium text-amber-300 ring-1 ring-amber-500/30">
-                      <AlertTriangle className="h-2.5 w-2.5" />
-                      {list.missingCount} missing
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-auto pt-3.5">
-                  <div className="mb-1 flex items-center justify-between text-[11px] text-ink-subtle">
-                    <span className="tabular-nums">
-                      {list.readCount} / {list.matchedCount} read
-                    </span>
-                    <span className="font-semibold tabular-nums text-ink-muted">
-                      {list.progressPercent}%
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-obsidian ring-1 ring-line/60">
-                    <div
-                      className={`h-full rounded-full transition-all ${
-                        list.progressPercent === 100 && list.matchedCount > 0
-                          ? 'bg-emerald-400'
-                          : 'bg-accent'
-                      }`}
-                      style={{ width: `${list.progressPercent}%` }}
-                    />
-                  </div>
+                  <span className="font-semibold text-ink-muted">{list.progressPercent}%</span>
                 </div>
               </div>
             </Link>
@@ -257,25 +250,25 @@ export function ReadingListsPage() {
       {/* New Reading List Modal */}
       {createOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="new-list-title"
           onClick={() => setCreateOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-line bg-card p-5 shadow-2xl sm:p-6"
+            className="sv-panel w-full max-w-md rounded-lg border border-line bg-card p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h2 id="new-list-title" className="text-lg font-semibold text-ink">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <h2 id="new-list-title" className="font-display text-base font-semibold text-ink">
                 New Reading List
               </h2>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
                 aria-label="Close modal"
-                className="rounded-lg p-1.5 text-ink-muted hover:bg-card-hover hover:text-ink"
+                className="rounded-md p-1 text-ink-muted hover:bg-card-hover hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -295,7 +288,7 @@ export function ReadingListsPage() {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="e.g. Spider-Verse Marathon"
-                  className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none"
+                  className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none"
                 />
               </div>
 
@@ -309,19 +302,17 @@ export function ReadingListsPage() {
                   maxLength={500}
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  className="w-full resize-none rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none"
+                  className="w-full resize-none rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none"
                 />
               </div>
 
               {isAdmin && (
-                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-obsidian/60 px-3.5 py-2.5">
-                  <div className="flex items-start gap-2.5">
-                    <Globe className="mt-0.5 h-4 w-4 shrink-0 text-accent-hover" />
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-line bg-obsidian/60 px-3 py-2.5">
+                  <div className="flex items-start gap-2">
+                    <Globe className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" />
                     <div>
-                      <p className="text-xs font-semibold text-ink">Share with all users</p>
-                      <p className="text-[11px] text-ink-subtle">
-                        Read-only for other members; everyone&rsquo;s progress stays private.
-                      </p>
+                      <p className="text-xs font-medium text-ink">Share with all users</p>
+                      <p className="text-[11px] text-ink-subtle">Read-only order; progress stays private.</p>
                     </div>
                   </div>
                   <input
@@ -333,22 +324,20 @@ export function ReadingListsPage() {
                 </label>
               )}
 
-              {createError && (
-                <p className="text-xs text-red-300">{createError}</p>
-              )}
+              {createError && <p className="text-xs text-red-300">{createError}</p>}
 
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setCreateOpen(false)}
-                  className="rounded-xl border border-line bg-obsidian px-4 py-2 text-xs font-semibold text-ink-muted hover:bg-card-hover hover:text-ink"
+                  className="rounded-md border border-line bg-obsidian px-3.5 py-2 text-xs font-medium text-ink-muted hover:bg-card-hover hover:text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creating || !newName.trim()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
                 >
                   {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Create List

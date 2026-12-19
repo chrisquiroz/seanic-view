@@ -10,6 +10,12 @@
     <meta name="apple-mobile-web-app-title" content="Seanic View" />
     <link rel="icon" type="image/png" href="/icons/favicon.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap"
+    />
     <title>Seanic View</title>
     <script>
       (function () {
@@ -20,7 +26,10 @@
             'superman': ['#0a1024', false],
             'spider-man': ['#0d0c10', false],
             'xmen-90s': ['#0b1633', false],
-            'sunday-funnies': ['#f6f1e3', true]
+            'sunday-funnies': ['#f6f1e3', true],
+            'gotham-noir': ['#07080b', false],
+            'stark-hud': ['#0a0d11', false],
+            'power-play': ['#121216', false]
           };
           var saved = localStorage.getItem('seanic-view-theme');
           var id = saved && Object.prototype.hasOwnProperty.call(meta, saved) ? saved : 'modern-dark';

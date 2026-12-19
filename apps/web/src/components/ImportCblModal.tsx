@@ -89,24 +89,23 @@ export function ImportCblModal({ open, isAdmin, onClose, onImported }: ImportCbl
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-line bg-card p-5 shadow-2xl sm:p-6"
+        className="sv-panel w-full max-w-lg rounded-lg border border-line bg-card p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
           <div>
-            <h2 id="import-cbl-title" className="text-lg font-semibold text-ink">
+            <h2 id="import-cbl-title" className="font-display text-base font-semibold text-ink">
               Import Reading List (.cbl)
             </h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Supports ComicRack and ComicBookLover XML reading orders. Missing issues are tracked so
-              you can link or rematch them later.
+            <p className="mt-0.5 text-xs text-ink-subtle">
+              ComicRack &amp; ComicBookLover XML · missing issues tracked automatically
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-card-hover hover:text-ink"
+            className="rounded-md p-1 text-ink-muted hover:bg-card-hover hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>

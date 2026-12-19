@@ -57,13 +57,13 @@ export function TagListInput({
   return (
     <div>
       <label className="mb-1.5 block text-xs font-medium text-ink-muted">{label}</label>
-      <div className="rounded-xl border border-line bg-obsidian p-2 focus-within:border-accent">
+      <div className="rounded-md border border-line bg-obsidian p-2 focus-within:border-accent">
         {value.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
             {value.map((tag, idx) => (
               <span
                 key={`${tag}-${idx}`}
-                className="inline-flex items-center gap-1 rounded-full border border-line bg-card px-2.5 py-0.5 text-xs text-ink"
+                className="inline-flex items-center gap-1 rounded-sm border border-line bg-card px-2 py-0.5 text-xs text-ink"
               >
                 <span>{tag}</span>
                 <button

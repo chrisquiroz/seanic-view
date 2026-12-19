@@ -97,12 +97,12 @@ export function AddToShelfModal({ open, title, seriesId, issueId, onClose }: Add
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-card shadow-2xl"
+        className="sv-panel w-full max-w-sm overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-2 border-b border-line px-5 py-4">
+        <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3.5">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-ink">Add to Shelf</h2>
+            <h2 className="font-display text-sm font-semibold text-ink">Add to Shelf</h2>
             <p className="mt-0.5 truncate text-xs text-ink-muted" title={title}>
               {title}
             </p>
@@ -111,7 +111,7 @@ export function AddToShelfModal({ open, title, seriesId, issueId, onClose }: Add
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1 text-ink-muted hover:bg-card-hover hover:text-ink"
+            className="rounded-md p-1 text-ink-muted hover:bg-card-hover hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>

@@ -40,15 +40,15 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen bg-obsidian text-ink">
-      {/* Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-card/85 backdrop-blur-md md:flex">
+      {/* Slim Editorial Desktop Navigation Rail */}
+      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-line bg-card/90 backdrop-blur-md md:flex">
         <div className="sv-accent-strip w-full shrink-0" />
-        <div className="sv-themed-header flex h-16 items-center justify-between border-b border-line px-5">
+        <div className="sv-themed-header flex h-14 items-center justify-between border-b border-line px-4">
           <NavLink to="/" className="focus:outline-none">
             <BrandMark />
           </NavLink>
           {user?.themeId === 'tmnt' && (
-            <div className="sv-bandana-chips" aria-hidden="true" title="TMNT theme">
+            <div className="sv-bandana-chips" aria-hidden="true" title="Sewer Ooze">
               <span style={{ backgroundColor: '#3b82f6' }} />
               <span style={{ backgroundColor: '#ef4444' }} />
               <span style={{ backgroundColor: '#a855f7' }} />
@@ -57,56 +57,63 @@ export function AppShell() {
           )}
         </div>
 
-        <nav className="flex-1 space-y-1 p-3" aria-label="Primary navigation">
-          {navItems.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                [
-                  'flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors',
-                  isActive
-                    ? 'bg-accent-soft text-accent-text ring-1 ring-inset ring-accent/30'
-                    : 'text-ink-muted hover:bg-card-hover hover:text-ink',
-                ].join(' ')
-              }
-            >
-              <Icon className="h-[18px] w-[18px]" />
-              <span className="flex-1">{label}</span>
-              {to === '/downloads' && downloads.length > 0 && (
-                <span className="rounded-full bg-obsidian px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink-muted ring-1 ring-line">
-                  {downloads.length}
-                </span>
-              )}
-            </NavLink>
-          ))}
+        <nav className="flex-1 py-3" aria-label="Primary navigation">
+          <div className="space-y-0.5">
+            {navItems.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  [
+                    'flex items-center gap-3 border-l-2 px-4 py-2.5 text-[13px] transition-colors',
+                    isActive
+                      ? 'border-accent bg-accent-soft/50 font-semibold text-ink'
+                      : 'border-transparent font-medium text-ink-muted hover:bg-card-hover/70 hover:text-ink',
+                  ].join(' ')
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${isActive ? 'text-accent-text' : 'text-ink-subtle'}`}
+                      strokeWidth={isActive ? 2.1 : 1.75}
+                    />
+                    <span className="flex-1 truncate">{label}</span>
+                    {to === '/downloads' && downloads.length > 0 && (
+                      <span className="rounded-sm bg-obsidian px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink-muted ring-1 ring-line">
+                        {downloads.length}
+                      </span>
+                    )}
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
         </nav>
 
-        <div className="border-t border-line p-3">
-          <div className="flex items-center gap-1 rounded-lg bg-obsidian/60 p-1 ring-1 ring-line">
+        <div className="border-t border-line">
+          <div className="flex items-center gap-1 px-2.5 py-2.5">
             <NavLink
               to="/account"
               title="Account, Stats & Themes"
               className={({ isActive }) =>
                 [
                   'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 transition-colors',
-                  isActive
-                    ? 'bg-accent-soft text-accent-text'
-                    : 'hover:bg-card-hover',
+                  isActive ? 'bg-accent-soft/50 text-ink' : 'hover:bg-card-hover',
                 ].join(' ')
               }
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <p className="truncate text-sm font-medium text-ink">{user?.displayName}</p>
+                  <p className="truncate text-[13px] font-medium text-ink">{user?.displayName}</p>
                   {isAdmin && (
                     <span title="Administrator" className="text-accent-text">
-                      <Shield className="h-3.5 w-3.5" />
+                      <Shield className="h-3 w-3" />
                     </span>
                   )}
                 </div>
-                <p className="truncate text-xs text-ink-subtle">@{user?.username} · Themes</p>
+                <p className="truncate text-[11px] text-ink-subtle">@{user?.username} · Themes</p>
               </div>
               <Palette className="h-3.5 w-3.5 shrink-0 text-ink-subtle" />
             </NavLink>
@@ -126,20 +133,20 @@ export function AppShell() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-20 flex flex-col border-b border-line bg-card/90 backdrop-blur-md md:hidden">
+        <header className="sticky top-0 z-20 flex flex-col border-b border-line bg-card/92 backdrop-blur-md md:hidden">
           <div className="sv-accent-strip w-full" />
-          <div className="sv-themed-header flex h-14 items-center justify-between px-4">
+          <div className="sv-themed-header flex h-13 items-center justify-between px-4">
             <NavLink to="/" className="focus:outline-none">
               <BrandMark />
             </NavLink>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5">
               <NavLink
                 to="/downloads"
                 title="Offline Downloads"
                 aria-label="Offline Downloads"
                 className={({ isActive }) =>
                   [
-                    'relative rounded-lg p-2 transition-colors',
+                    'relative rounded-md p-2 transition-colors',
                     isActive
                       ? 'bg-accent-soft text-accent-text'
                       : 'text-ink-muted hover:bg-card-hover hover:text-ink',
@@ -148,7 +155,7 @@ export function AppShell() {
               >
                 <Download className="h-4 w-4" />
                 {downloads.length > 0 && (
-                  <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 )}
               </NavLink>
               <NavLink
@@ -157,7 +164,7 @@ export function AppShell() {
                 aria-label="Account and Themes"
                 className={({ isActive }) =>
                   [
-                    'rounded-lg p-2 transition-colors',
+                    'rounded-md p-2 transition-colors',
                     isActive
                       ? 'bg-accent-soft text-accent-text'
                       : 'text-ink-muted hover:bg-card-hover hover:text-ink',
@@ -171,7 +178,7 @@ export function AppShell() {
                 onClick={() => void handleLogout()}
                 title="Sign out"
                 aria-label="Sign out"
-                className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
+                className="rounded-md p-2 text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -194,7 +201,7 @@ export function AppShell() {
             {location.pathname !== '/downloads' && (
               <Link
                 to="/downloads"
-                className="rounded-md bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-amber-500/35 hover:bg-amber-500/30"
+                className="rounded-sm bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-amber-500/35 hover:bg-amber-500/30"
               >
                 Open Downloads
               </Link>
@@ -202,7 +209,7 @@ export function AppShell() {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 md:pb-8">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 md:pb-10">
           <Outlet />
         </main>
       </div>
@@ -210,7 +217,7 @@ export function AppShell() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-line bg-card/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex h-15 items-center justify-around border-t border-line bg-card/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         {mobileNavItems.map(({ to, mobileLabel, icon: Icon, end }) => (
           <NavLink
@@ -219,12 +226,12 @@ export function AppShell() {
             end={end}
             className={({ isActive }) =>
               [
-                'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors',
+                'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium transition-colors',
                 isActive ? 'text-accent-text' : 'text-ink-muted',
               ].join(' ')
             }
           >
-            <Icon className="h-5 w-5" />
+            <Icon className="h-[18px] w-[18px]" />
             <span className="truncate">{mobileLabel}</span>
           </NavLink>
         ))}

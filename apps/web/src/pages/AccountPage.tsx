@@ -1,21 +1,12 @@
 import {
-  BookCheck,
-  Calendar,
-  CalendarDays,
   Check,
   Download,
-  Heart,
-  KeyRound,
-  ListOrdered,
   Loader2,
-  Lock,
   Moon,
-  Palette,
   Share,
   Shield,
   Smartphone,
   Sun,
-  User as UserIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -37,7 +28,7 @@ function ThemeMiniPreview({ theme }: { theme: ThemeDefinition }) {
 
   return (
     <div
-      className="relative overflow-hidden rounded-xl border"
+      className="relative overflow-hidden rounded-md border"
       style={{
         backgroundColor: s.bg,
         borderColor: s.border,
@@ -50,19 +41,21 @@ function ThemeMiniPreview({ theme }: { theme: ThemeDefinition }) {
       }}
       aria-hidden="true"
     >
-      {/* Top accent strip */}
-      <div className="h-1 w-full" style={{ background: stripGradient }} />
+      <div className="h-[3px] w-full" style={{ background: stripGradient }} />
 
-      <div className="flex h-24">
-        {/* Mini sidebar */}
+      <div className="flex h-22">
+        {/* Mini navigation rail */}
         <div
-          className="flex w-14 shrink-0 flex-col gap-1.5 border-r p-2"
+          className="flex w-13 shrink-0 flex-col gap-1.5 border-r p-2"
           style={{ backgroundColor: s.surface, borderColor: s.border }}
         >
-          <div className="h-2.5 w-6 rounded-sm" style={{ backgroundColor: s.accent }} />
-          <div className="mt-1 h-1.5 w-9 rounded-full" style={{ backgroundColor: s.text, opacity: 0.7 }} />
-          <div className="h-1.5 w-7 rounded-full" style={{ backgroundColor: s.textMuted, opacity: 0.5 }} />
-          <div className="h-1.5 w-8 rounded-full" style={{ backgroundColor: s.textMuted, opacity: 0.4 }} />
+          <div className="h-2 w-6 rounded-[2px]" style={{ backgroundColor: s.accent }} />
+          <div
+            className="mt-1 h-1.5 w-8 border-l-2 pl-1"
+            style={{ borderColor: s.accent, backgroundColor: s.text, opacity: 0.75 }}
+          />
+          <div className="h-1.5 w-6" style={{ backgroundColor: s.textMuted, opacity: 0.45 }} />
+          <div className="h-1.5 w-7" style={{ backgroundColor: s.textMuted, opacity: 0.35 }} />
           {theme.chips && (
             <div className="mt-auto flex items-center gap-1">
               {theme.chips.map((chip) => (
@@ -76,36 +69,35 @@ function ThemeMiniPreview({ theme }: { theme: ThemeDefinition }) {
           )}
         </div>
 
-        {/* Mini content canvas */}
-        <div className="flex flex-1 flex-col justify-between p-2.5">
+        {/* Mini poster shelf */}
+        <div className="flex flex-1 flex-col justify-between p-2">
           <div className="flex items-center justify-between gap-2">
             <div className="space-y-1">
-              <div className="h-2 w-16 rounded-full" style={{ backgroundColor: s.text }} />
-              <div className="h-1.5 w-11 rounded-full" style={{ backgroundColor: s.textMuted, opacity: 0.65 }} />
+              <div className="h-1.5 w-14 rounded-[1px]" style={{ backgroundColor: s.text }} />
+              <div className="h-1 w-9 rounded-[1px]" style={{ backgroundColor: s.textMuted, opacity: 0.6 }} />
             </div>
             <div
-              className="rounded-md px-2 py-1 text-[9px] font-bold tracking-wide"
+              className="rounded-sm px-1.5 py-0.5 text-[8px] font-bold tracking-wide uppercase"
               style={{ backgroundColor: s.accent, color: s.accentFg }}
             >
               Read
             </div>
           </div>
 
-          {/* Mini cover cards */}
           <div className="grid grid-cols-3 gap-1.5">
             {[s.secondary, s.accent, s.highlight ?? s.surfaceElevated].map((bar, idx) => (
               <div
                 key={idx}
-                className="flex h-10 flex-col justify-end overflow-hidden rounded-md border p-1"
+                className="flex h-10 flex-col justify-end overflow-hidden rounded-[3px] border"
                 style={{
-                  backgroundColor: s.surface,
+                  backgroundColor: s.surfaceElevated,
                   borderColor: s.border,
                   borderWidth: isComicPanel ? '1.5px' : '1px',
                 }}
               >
                 <div
-                  className="h-1 w-full rounded-full"
-                  style={{ backgroundColor: bar, opacity: idx === 2 && !s.highlight ? 0.9 : 0.85 }}
+                  className="h-[2px] w-full"
+                  style={{ backgroundColor: bar, opacity: idx === 2 && !s.highlight ? 0.9 : 0.9 }}
                 />
               </div>
             ))}
@@ -168,7 +160,6 @@ export function AccountPage() {
     setThemeError(null);
     setSavingThemeId(themeId);
 
-    // Apply optimistically for instant feedback and zero flicker across navigation
     applyThemeToDocument(themeId, true);
     setUser({ ...user, themeId });
 
@@ -238,145 +229,92 @@ export function AccountPage() {
     }
   };
 
-  const statCards = [
-    {
-      label: 'Issues Completed',
-      value: stats?.totalIssuesCompleted ?? 0,
-      icon: BookCheck,
-      accentClass: 'text-emerald-400',
-    },
-    {
-      label: 'Pages This Week',
-      value: stats?.pagesReadLast7Days ?? 0,
-      icon: Calendar,
-      accentClass: 'text-accent-text',
-    },
-    {
-      label: 'Pages This Month',
-      value: stats?.pagesReadLast30Days ?? 0,
-      icon: CalendarDays,
-      accentClass: 'text-sky-400',
-    },
-    {
-      label: 'Total Favorites',
-      value: stats?.totalFavorites ?? 0,
-      icon: Heart,
-      accentClass: 'text-rose-400',
-    },
-    {
-      label: 'My Reading Lists',
-      value: stats?.activeReadingListsCount ?? 0,
-      icon: ListOrdered,
-      accentClass: 'text-amber-400',
-    },
+  const statItems = [
+    { label: 'Issues Completed', value: stats?.totalIssuesCompleted ?? 0 },
+    { label: 'Pages (7d)', value: stats?.pagesReadLast7Days ?? 0 },
+    { label: 'Pages (30d)', value: stats?.pagesReadLast30Days ?? 0 },
+    { label: 'Favorites', value: stats?.totalFavorites ?? 0 },
+    { label: 'Reading Lists', value: stats?.activeReadingListsCount ?? 0 },
   ];
 
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Account &amp; Themes</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-            <span>{user.displayName}</span>
-            <span className="text-ink-subtle">@{user.username}</span>
-            {user.role === 'ADMIN' && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text ring-1 ring-accent/30">
-                <Shield className="h-3 w-3" />
-                Admin
-              </span>
-            )}
-          </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-line/70 pb-4">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-[26px]">
+            Account &amp; Themes
+          </h1>
+          <span className="text-xs text-ink-muted">
+            {user.displayName} <span className="text-ink-subtle">@{user.username}</span>
+          </span>
+          {user.role === 'ADMIN' && (
+            <span className="inline-flex items-center gap-1 rounded-sm bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold text-accent-text uppercase">
+              <Shield className="h-2.5 w-2.5" />
+              Admin
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {canInstall && (
+            <button
+              type="button"
+              disabled={installing}
+              onClick={async () => {
+                setInstalling(true);
+                try {
+                  await promptInstall();
+                } finally {
+                  setInstalling(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
+            >
+              {installing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Smartphone className="h-3.5 w-3.5" />}
+              Install App
+            </button>
+          )}
+          {isInstalled && (
+            <span className="inline-flex items-center gap-1 rounded-sm bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-300">
+              <Check className="h-3 w-3" />
+              Installed
+            </span>
+          )}
+          <Link
+            to="/downloads"
+            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink hover:bg-card-hover"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Downloads ({downloads.length})
+          </Link>
         </div>
       </div>
 
-      {/* Install App (PWA) & Offline Downloads */}
-      <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text ring-1 ring-accent/25">
-              <Smartphone className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-semibold text-ink">Install App &amp; Offline Reading</h2>
-                {isInstalled && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                    <Check className="h-2.5 w-2.5" />
-                    Installed
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                {isInstalled
-                  ? 'Seanic View is installed on this device. Open your Downloads manager to manage offline comics.'
-                  : canInstall
-                    ? 'Install Seanic View to your home screen for fullscreen reading and instant offline access.'
-                    : isIosSafari
-                      ? 'On iPhone or iPad, install via Safari: tap the Share icon, then choose “Add to Home Screen”.'
-                      : 'When opened over HTTPS (such as Tailscale Funnel), use your browser’s Install App / Add to Home Screen option.'}
-              </p>
-              {!isInstalled && isIosSafari && (
-                <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-line bg-obsidian/60 px-2.5 py-1 text-[11px] font-medium text-ink">
-                  <Share className="h-3.5 w-3.5 text-accent-text" />
-                  Tap Share → Add to Home Screen → Add
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {canInstall && (
-              <button
-                type="button"
-                disabled={installing}
-                onClick={async () => {
-                  setInstalling(true);
-                  try {
-                    await promptInstall();
-                  } finally {
-                    setInstalling(false);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-40"
-              >
-                {installing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Smartphone className="h-3.5 w-3.5" />}
-                Install Seanic View
-              </button>
-            )}
-            <Link
-              to="/downloads"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-obsidian px-3.5 py-2 text-xs font-semibold text-ink hover:bg-card-hover"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Downloads ({downloads.length})
-            </Link>
-          </div>
+      {!isInstalled && isIosSafari && (
+        <div className="sv-panel flex items-center gap-2 rounded-lg border border-line bg-card px-4 py-2.5 text-xs text-ink-muted">
+          <Share className="h-3.5 w-3.5 shrink-0 text-accent-text" />
+          <span>Install on iOS Safari: tap Share → Add to Home Screen.</span>
         </div>
-      </section>
+      )}
 
-      {/* Theme Gallery */}
-      <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text ring-1 ring-accent/25">
-            <Palette className="h-4 w-4" />
+      {/* 3×3 Theme Gallery (9 Themes) */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/70 pb-2.5">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="font-display text-base font-semibold text-ink">Themes</h2>
+            <span className="text-xs tabular-nums text-ink-subtle">{THEMES.length} palettes · synced per account</span>
           </div>
-          <div>
-            <h2 className="text-base font-semibold text-ink">Theme Gallery</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Saved to your account and synced across devices. The Flagship Reader canvas backdrop
-              stays independent and dark-room friendly even when you pick a light theme.
-            </p>
-          </div>
+          <span className="text-[11px] text-ink-subtle">Reader stage stays dark-room independent</span>
         </div>
 
         {themeError && (
-          <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+          <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
             {themeError}
           </div>
         )}
 
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {THEMES.map((theme) => {
             const isActive = user.themeId === theme.id;
             const isSaving = savingThemeId === theme.id;
@@ -387,10 +325,10 @@ export function AccountPage() {
                 disabled={savingThemeId !== null}
                 onClick={() => void handleSelectTheme(theme.id)}
                 aria-pressed={isActive}
-                className={`group flex flex-col rounded-2xl border p-3.5 text-left transition-all disabled:cursor-wait ${
+                className={`sv-panel group flex flex-col rounded-lg border p-3 text-left transition-all disabled:cursor-wait ${
                   isActive
-                    ? 'border-accent bg-accent-soft/60 ring-2 ring-accent/40'
-                    : 'border-line bg-obsidian/60 hover:-translate-y-0.5 hover:border-line-strong hover:bg-card-hover'
+                    ? 'border-accent bg-accent-soft/45 ring-1 ring-accent'
+                    : 'border-line bg-card hover:border-line-strong hover:bg-card-hover/60'
                 }`}
               >
                 <ThemeMiniPreview theme={theme} />
@@ -398,8 +336,10 @@ export function AccountPage() {
                 <div className="mt-3 flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-semibold text-ink">{theme.name}</span>
-                      <span className="inline-flex items-center gap-0.5 rounded-md bg-card px-1.5 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-line">
+                      <span className="font-display text-sm font-semibold text-ink">
+                        {theme.name}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 rounded-sm bg-obsidian px-1.5 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-line">
                         {theme.isLight ? <Sun className="h-2.5 w-2.5" /> : <Moon className="h-2.5 w-2.5" />}
                         {theme.isLight ? 'Light' : 'Dark'}
                       </span>
@@ -408,13 +348,13 @@ export function AccountPage() {
                   </div>
 
                   {isSaving ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-fg">
-                      <Loader2 className="h-3 w-3 animate-spin" />
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg">
+                      <Loader2 className="h-2.5 w-2.5 animate-spin" />
                       Saving
                     </span>
                   ) : isActive ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-fg">
-                      <Check className="h-3 w-3" />
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg">
+                      <Check className="h-2.5 w-2.5" />
                       Active
                     </span>
                   ) : null}
@@ -427,30 +367,21 @@ export function AccountPage() {
         </div>
       </section>
 
-      {/* My Reading Stats */}
-      <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-ink">My Reading Stats</h2>
-            <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-ink-muted">
-              <Lock className="h-3 w-3 text-ink-subtle" />
-              Personal to your account. Rolling 7-day and 30-day windows use your library&rsquo;s
-              reading activity log.
-            </p>
-          </div>
+      {/* Personal Reading Stats */}
+      <section className="space-y-4">
+        <div className="flex items-baseline justify-between gap-2 border-b border-line/70 pb-2.5">
+          <h2 className="font-display text-base font-semibold text-ink">Reading Activity</h2>
+          <span className="text-[11px] text-ink-subtle">Private to your account</span>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {statCards.map(({ label, value, icon: Icon, accentClass }) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {statItems.map(({ label, value }) => (
             <div
               key={label}
-              className="rounded-xl border border-line bg-obsidian/60 p-4"
+              className="sv-panel rounded-lg border border-line bg-card px-4 py-3.5"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-ink-muted">{label}</span>
-                <Icon className={`h-4 w-4 shrink-0 ${accentClass}`} />
-              </div>
-              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-ink">
+              <span className="text-[11px] font-medium text-ink-subtle">{label}</span>
+              <p className="mt-1.5 font-display text-2xl font-semibold tracking-tight tabular-nums text-ink">
                 {loadingStats ? '—' : value.toLocaleString()}
               </p>
             </div>
@@ -459,21 +390,11 @@ export function AccountPage() {
       </section>
 
       {/* Profile & Password */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text ring-1 ring-accent/25">
-              <UserIcon className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-ink">Profile</h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                Update how your name appears in the sidebar and on shared reading lists.
-              </p>
-            </div>
-          </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="sv-panel rounded-lg border border-line bg-card p-5">
+          <h2 className="font-display text-base font-semibold text-ink">Profile</h2>
 
-          <form onSubmit={(e) => void handleSaveProfile(e)} className="mt-5 space-y-4">
+          <form onSubmit={(e) => void handleSaveProfile(e)} className="mt-4 space-y-3.5">
             <div>
               <label htmlFor="profile-username" className="mb-1 block text-xs font-medium text-ink-muted">
                 Username
@@ -484,7 +405,7 @@ export function AccountPage() {
                 readOnly
                 disabled
                 value={`@${user.username}`}
-                className="w-full cursor-not-allowed rounded-xl border border-line bg-obsidian/50 px-3 py-2 text-sm text-ink-subtle"
+                className="w-full cursor-not-allowed rounded-md border border-line bg-obsidian/50 px-3 py-2 text-xs text-ink-subtle"
               />
             </div>
 
@@ -499,13 +420,13 @@ export function AccountPage() {
                 maxLength={80}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
 
             {profileMsg && (
               <div
-                className={`rounded-xl border px-3 py-2 text-xs ${
+                className={`rounded-md border px-3 py-2 text-xs ${
                   profileMsg.kind === 'ok'
                     ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                     : 'border-red-500/30 bg-red-500/10 text-red-300'
@@ -518,7 +439,7 @@ export function AccountPage() {
             <button
               type="submit"
               disabled={savingProfile || !displayName.trim() || displayName.trim() === user.displayName}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
             >
               {savingProfile && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Save Display Name
@@ -526,21 +447,13 @@ export function AccountPage() {
           </form>
         </section>
 
-        <section className="rounded-2xl border border-line bg-card p-5 sm:p-6">
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text ring-1 ring-accent/25">
-              <KeyRound className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-ink">Change Password</h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                You&rsquo;ll stay signed in on this browser; any other active sessions will be
-                signed out immediately.
-              </p>
-            </div>
+        <section className="sv-panel rounded-lg border border-line bg-card p-5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-display text-base font-semibold text-ink">Password</h2>
+            <span className="text-[11px] text-ink-subtle">Signs out other devices</span>
           </div>
 
-          <form onSubmit={(e) => void handleChangePassword(e)} className="mt-5 space-y-3.5">
+          <form onSubmit={(e) => void handleChangePassword(e)} className="mt-4 space-y-3">
             <div>
               <label htmlFor="pw-current" className="mb-1 block text-xs font-medium text-ink-muted">
                 Current Password
@@ -552,7 +465,7 @@ export function AccountPage() {
                 autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
 
@@ -569,7 +482,7 @@ export function AccountPage() {
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
 
@@ -586,13 +499,13 @@ export function AccountPage() {
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full rounded-xl border border-line bg-obsidian px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                className="w-full rounded-md border border-line bg-obsidian px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
 
             {passwordMsg && (
               <div
-                className={`rounded-xl border px-3 py-2 text-xs ${
+                className={`rounded-md border px-3 py-2 text-xs ${
                   passwordMsg.kind === 'ok'
                     ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                     : 'border-red-500/30 bg-red-500/10 text-red-300'
@@ -605,7 +518,7 @@ export function AccountPage() {
             <button
               type="submit"
               disabled={savingPassword || !currentPassword || !newPassword || !confirmPassword}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
             >
               {savingPassword && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Update Password

@@ -128,12 +128,12 @@ export function CoverUploadModal({
       aria-label={`Change cover for ${title}`}
     >
       <div
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-card shadow-2xl"
+        className="sv-panel w-full max-w-lg overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold text-ink">Change Cover Art</h2>
+            <h2 className="truncate font-display text-base font-semibold text-ink">Change Cover Art</h2>
             <p className="truncate text-xs text-ink-muted">
               {subtitle ? `${title} · ${subtitle}` : title}
             </p>
@@ -143,7 +143,7 @@ export function CoverUploadModal({
             disabled={busy}
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-card-hover hover:text-ink disabled:opacity-40"
+            className="rounded-md p-1.5 text-ink-muted hover:bg-card-hover hover:text-ink disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
@@ -151,7 +151,7 @@ export function CoverUploadModal({
 
         <div className="space-y-4 p-5">
           {error && (
-            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-400">
+            <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs text-red-400">
               {error}
             </div>
           )}
@@ -159,7 +159,7 @@ export function CoverUploadModal({
           <div className="grid gap-4 sm:grid-cols-[144px_1fr]">
             {/* Live 2:3 preview */}
             <div className="mx-auto w-36 shrink-0">
-              <div className="aspect-[2/3] overflow-hidden rounded-xl border border-line bg-obsidian shadow-lg">
+              <div className="sv-poster aspect-[2/3] overflow-hidden rounded-md bg-obsidian ring-1 ring-black/15">
                 {previewDataUrl ? (
                   <img
                     src={previewDataUrl}
@@ -193,19 +193,18 @@ export function CoverUploadModal({
                 onDragLeave={() => setDragActive(false)}
                 onDrop={handleDrop}
                 onClick={() => !busy && inputRef.current?.click()}
-                className={`flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
+                className={`flex flex-1 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-4 py-6 text-center transition-colors ${
                   dragActive
                     ? 'border-accent bg-accent-soft/50'
-                    : 'border-line bg-obsidian/60 hover:border-accent/60 hover:bg-card-hover/50'
+                    : 'border-line bg-obsidian/60 hover:border-line-strong hover:bg-card-hover/50'
                 }`}
               >
-                <ImagePlus className="mb-2 h-7 w-7 text-accent-text" />
+                <ImagePlus className="mb-2 h-6 w-6 text-accent-text" />
                 <p className="text-xs font-semibold text-ink">
-                  {fileName ? fileName : 'Drop an image here or click to browse'}
+                  {fileName ? fileName : 'Drop an image or click to browse'}
                 </p>
                 <p className="mt-1 text-[11px] text-ink-subtle">
-                  JPEG, PNG, or WebP up to 8 MB. Converted to crisp 600px WebP without modifying your
-                  original archives.
+                  JPEG, PNG, or WebP · max 8 MB · archives stay untouched
                 </p>
                 <input
                   ref={inputRef}
@@ -221,7 +220,7 @@ export function CoverUploadModal({
                   type="button"
                   disabled={busy}
                   onClick={() => void handleReset()}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-obsidian px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
                 >
                   {resetting ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -235,12 +234,12 @@ export function CoverUploadModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-line bg-obsidian/50 px-5 py-3.5">
+        <div className="flex items-center justify-end gap-2 border-t border-line bg-obsidian/50 px-5 py-3">
           <button
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="rounded-xl border border-line bg-card px-4 py-2 text-xs font-medium text-ink-muted hover:text-ink disabled:opacity-50"
+            className="rounded-md border border-line bg-card px-3.5 py-2 text-xs font-medium text-ink-muted hover:text-ink disabled:opacity-50"
           >
             Cancel
           </button>
@@ -248,7 +247,7 @@ export function CoverUploadModal({
             type="button"
             disabled={!previewDataUrl || busy}
             onClick={() => void handleSave()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg shadow-sm transition-colors hover:bg-accent-hover disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
             Save Cover

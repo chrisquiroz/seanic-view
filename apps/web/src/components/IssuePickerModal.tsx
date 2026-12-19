@@ -95,12 +95,12 @@ export function IssuePickerModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-2xl"
+        className="sv-panel flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-3.5">
           <div className="min-w-0">
-            <h2 id="issue-picker-title" className="text-base font-semibold text-ink">
+            <h2 id="issue-picker-title" className="font-display text-base font-semibold text-ink">
               {title}
             </h2>
             {subtitle && <p className="mt-0.5 truncate text-xs text-ink-muted">{subtitle}</p>}
@@ -109,7 +109,7 @@ export function IssuePickerModal({
             type="button"
             onClick={onClose}
             aria-label="Close picker"
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-card-hover hover:text-ink"
+            className="rounded-md p-1 text-ink-muted hover:bg-card-hover hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>

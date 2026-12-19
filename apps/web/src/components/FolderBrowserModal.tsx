@@ -136,22 +136,22 @@ export function FolderBrowserModal({ open, onClose, onCreated }: FolderBrowserMo
       aria-modal="true"
       aria-labelledby="folder-browser-title"
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-2xl">
+      <div className="sv-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <div>
-            <h2 id="folder-browser-title" className="text-base font-semibold text-ink">
+            <h2 id="folder-browser-title" className="font-display text-base font-semibold text-ink">
               Add Library Folder
             </h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Browse drives on the host PC and choose a root folder. Original files are never modified.
+            <p className="mt-0.5 text-xs text-ink-subtle">
+              Browse drives on the host PC · original files stay strictly read-only
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
+            className="rounded-md p-1 text-ink-muted transition-colors hover:bg-card-hover hover:text-ink"
           >
             <X className="h-5 w-5" />
           </button>
