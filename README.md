@@ -2,6 +2,15 @@
 
 A self-hosted, invite-only personal comic book, comic strip, and magazine reader built with Node.js, TypeScript, Express, Drizzle ORM, SQLite (`@libsql/client`), React, Vite, and Tailwind CSS — designed to run 24/7 on Windows and be read seamlessly on desktop and mobile browsers.
 
+## Screenshots
+
+### Home & Library
+![Seanic View Library](docs/screenshots/library.png)
+
+### 12 Tactile Themes & Reader
+![Seanic View Themes](docs/screenshots/themes.png)
+![Seanic View Reader](docs/screenshots/reader.png)
+
 ## Features
 
 - **100% Non-Destructive Library Scanner:** Indexes `.cbz` (ZIP), `.cbr` (RAR4/RAR5 via native `7z.exe`/`UnRAR.exe` fast-path with a recyclable WASM `node-unrar-js` worker fallback), and `.pdf` (official WASM `mupdf`) with magic-byte detection, natural page sorting, `ComicInfo.xml` parsing, and hybrid Series / Franchise grouping. Original files on disk are never modified, renamed, or deleted.
