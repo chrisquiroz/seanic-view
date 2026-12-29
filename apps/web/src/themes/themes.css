@@ -1,10 +1,16 @@
 /* ============================================================================
- * Seanic View — Modular 9-Theme Token Definitions & Editorial Surface System
- * Adding a new theme: add one `[data-theme="<id>"]` block here and register
- * its metadata in `apps/web/src/themes/registry.ts` (plus `ThemeIdSchema`).
+ * Seanic View — Modular 9-Theme Tactile Material & Editorial Surface System
+ *
+ * All surface textures use pure-vector inline `data:image/svg+xml` micro-tiles
+ * driven by CSS custom properties on `[data-theme="<id>"]` so:
+ *   - zero external image requests (100% offline PWA safe)
+ *   - zero `<feTurbulence>` / `background-attachment: fixed` (60fps iOS Safari)
+ *   - nested `[data-theme="..."]` Theme Gallery mini-previews automatically
+ *     inherit each theme's exact live material regardless of active page theme
+ *   - `.sv-reader-root` resets every texture to `none` for distraction-free reading
  * ========================================================================== */
 
-/* 1. Modern Dark (Default) */
+/* 1. Modern Dark (Default) — Anodized Obsidian Aluminum */
 :root,
 [data-theme="modern-dark"] {
   --sv-bg: #0b0d12;
@@ -26,16 +32,29 @@
   --sv-danger: #ef4444;
   --sv-success: #22c55e;
   --sv-warning: #f59e0b;
-  --sv-strip-gradient: none;
-  --sv-strip-height: 0px;
+  --sv-strip-gradient: linear-gradient(90deg, rgba(99, 102, 241, 0.55) 0%, rgba(129, 140, 248, 0.2) 55%, transparent 100%);
+  --sv-strip-height: 1px;
   --sv-card-border-width: 1px;
   --sv-card-border-color: var(--sv-border);
-  --sv-card-shadow: none;
-  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.65);
-  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.8);
+  --sv-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 24px -16px rgba(0, 0, 0, 0.85);
+  --sv-chrome-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --sv-poster-border: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.68);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.84);
+  /* Satin bead-blast anodized aluminum micro-grain (48x48) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='%23ffffff' fill-opacity='0.032'%3E%3Crect x='3' y='5' width='1' height='1'/%3E%3Crect x='17' y='11' width='1' height='1'/%3E%3Crect x='31' y='4' width='1' height='1'/%3E%3Crect x='42' y='15' width='1' height='1'/%3E%3Crect x='9' y='23' width='1' height='1'/%3E%3Crect x='25' y='29' width='1' height='1'/%3E%3Crect x='39' y='34' width='1' height='1'/%3E%3Crect x='14' y='41' width='1' height='1'/%3E%3Crect x='45' y='44' width='1' height='1'/%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.14'%3E%3Crect x='11' y='8' width='1' height='1'/%3E%3Crect x='27' y='18' width='1' height='1'/%3E%3Crect x='6' y='33' width='1' height='1'/%3E%3Crect x='34' y='24' width='1' height='1'/%3E%3Crect x='21' y='44' width='1' height='1'/%3E%3C/g%3E%3Cline x1='0' y1='24' x2='48' y2='24' stroke='%23ffffff' stroke-opacity='0.015' stroke-width='1'/%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 48px 48px;
+  --sv-surface-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 30%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg fill='%23ffffff' fill-opacity='0.035'%3E%3Crect x='4' y='6' width='1' height='1'/%3E%3Crect x='19' y='13' width='1' height='1'/%3E%3Crect x='33' y='5' width='1' height='1'/%3E%3Crect x='11' y='27' width='1' height='1'/%3E%3Crect x='28' y='31' width='1' height='1'/%3E%3Crect x='37' y='19' width='1' height='1'/%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.12'%3E%3Crect x='14' y='9' width='1' height='1'/%3E%3Crect x='26' y='21' width='1' height='1'/%3E%3Crect x='6' y='35' width='1' height='1'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-surface-bg-size: 100% 100%, 40px 40px;
+  --sv-header-bg-image: linear-gradient(180deg, rgba(129, 140, 248, 0.06) 0%, transparent 100%);
+  --sv-header-bg-size: 100% 100%;
+  --sv-accent-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.08) 100%);
+  --sv-accent-bg-size: 100% 100%;
+  --sv-accent-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 12px -6px rgba(99, 102, 241, 0.55);
 }
 
-/* 2. TMNT — Sewer Ooze */
+/* 2. TMNT — Sewer Ooze (Organic Turtle-Shell Scute Relief & Damp-Stone Specular Sheen) */
 [data-theme="tmnt"] {
   --sv-bg: #0c120e;
   --sv-surface: #131e17;
@@ -70,12 +89,26 @@
   --sv-strip-height: 2px;
   --sv-card-border-width: 1px;
   --sv-card-border-color: var(--sv-border);
-  --sv-card-shadow: none;
-  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.72);
-  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.85);
+  --sv-card-shadow: inset 0 1px 0 rgba(74, 222, 128, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 10px 24px -14px rgba(0, 0, 0, 0.85);
+  --sv-chrome-shadow: inset 0 1px 0 rgba(74, 222, 128, 0.12);
+  --sv-poster-border: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.74);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.88);
+  /* Seamless interlocking hexagonal turtle-shell scute/plate relief (56x96) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='96' viewBox='0 0 56 96'%3E%3Cpath d='M28 0L56 16V48L28 64L0 48V16ZM28 64V96M0 80L28 96L56 80' fill='none' stroke='%23000000' stroke-opacity='0.34' stroke-width='1.5'/%3E%3Cpath d='M28 5L51 18.5V45.5L28 59L5 45.5V18.5Z' fill='none' stroke='%234ade80' stroke-opacity='0.065' stroke-width='1'/%3E%3Cpath d='M0 53L23 66.5V93.5L0 107M56 53L33 66.5V93.5L56 107' fill='none' stroke='%234ade80' stroke-opacity='0.055' stroke-width='1'/%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 56px 96px;
+  --sv-surface-bg-image: linear-gradient(180deg, rgba(167, 243, 208, 0.065) 0%, transparent 32%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='76' viewBox='0 0 44 76'%3E%3Cpath d='M22 0L44 12.7V38L22 50.7L0 38V12.7ZM22 50.7V76M0 63.3L22 76L44 63.3' fill='none' stroke='%23000000' stroke-opacity='0.28' stroke-width='1.2'/%3E%3Cpath d='M22 4.5L39.5 14.8V35.8L22 46L4.5 35.8V14.8Z' fill='none' stroke='%2386efac' stroke-opacity='0.065' stroke-width='0.9'/%3E%3C/svg%3E");
+  --sv-surface-bg-size: 100% 100%, 44px 76px;
+  --sv-header-bg-image: radial-gradient(circle at 0% 0%, rgba(57, 255, 20, 0.11), transparent 62%),
+    linear-gradient(180deg, rgba(167, 243, 208, 0.06) 0%, transparent 100%);
+  --sv-header-bg-size: 100% 100%, 100% 100%;
+  --sv-accent-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(0, 0, 0, 0.1) 100%);
+  --sv-accent-bg-size: 100% 100%;
+  --sv-accent-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 0 14px -4px rgba(57, 255, 20, 0.35);
 }
 
-/* 3. Superman — Fortress Navy */
+/* 3. Superman — Fortress Navy (Woven Cape Twill Fabric & Fortress Crystal Facets) */
 [data-theme="superman"] {
   --sv-bg: #0a1024;
   --sv-surface: #121c3a;
@@ -100,12 +133,29 @@
   --sv-strip-height: 2px;
   --sv-card-border-width: 1px;
   --sv-card-border-color: var(--sv-border);
-  --sv-card-shadow: none;
-  --sv-poster-shadow: 0 10px 24px -10px rgba(2, 6, 20, 0.75);
-  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(2, 6, 20, 0.9);
+  --sv-card-shadow: inset 0 1px 0 rgba(191, 219, 254, 0.24), inset 1px 0 0 rgba(147, 197, 253, 0.08), 0 12px 26px -14px rgba(2, 6, 20, 0.9);
+  --sv-chrome-shadow: inset 0 1px 0 rgba(191, 219, 254, 0.16);
+  --sv-poster-border: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(2, 6, 20, 0.78);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(2, 6, 20, 0.92);
+  /* Fine 2/2 diagonal woven navy cloth twill grain (16x16) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cg stroke='%2393c5fd' stroke-opacity='0.055' stroke-width='1' stroke-dasharray='3 1'%3E%3Cpath d='M-2 2L2 -2M0 8L8 0M0 16L16 0M8 16L16 8M14 18L18 14'/%3E%3C/g%3E%3Cg stroke='%23020617' stroke-opacity='0.24' stroke-width='1'%3E%3Cpath d='M0 4L4 0M0 12L12 0M4 16L16 4M12 16L16 12'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 16px 16px;
+  /* Cloth twill + Fortress-of-Solitude crystal facet sheen */
+  --sv-surface-bg-image: linear-gradient(135deg, rgba(191, 219, 254, 0.085) 0%, transparent 32%, rgba(37, 99, 235, 0.05) 65%, rgba(250, 204, 21, 0.03) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cg stroke='%23bfdbfe' stroke-opacity='0.06' stroke-width='1' stroke-dasharray='2 1'%3E%3Cpath d='M-1 1L1 -1M0 6L6 0M0 12L12 0M6 12L12 6M11 13L13 11'/%3E%3C/g%3E%3Cg stroke='%23020617' stroke-opacity='0.2' stroke-width='1'%3E%3Cpath d='M0 3L3 0M0 9L9 0M3 12L12 3M9 12L12 9'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-surface-bg-size: 100% 100%, 12px 12px;
+  --sv-header-bg-image: radial-gradient(circle at 0% 0%, rgba(37, 99, 235, 0.24), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='48' viewBox='0 0 96 48'%3E%3Cpath d='M0 48L24 0L52 48M36 48L68 0L96 48' fill='none' stroke='%23bfdbfe' stroke-opacity='0.08' stroke-width='1'/%3E%3C/svg%3E");
+  --sv-header-bg-size: 100% 100%, 96px 48px;
+  /* Woven crimson cape twill fabric grain + soft silk fold sheen */
+  --sv-accent-bg-image: linear-gradient(125deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0.16) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cg stroke='%23fecaca' stroke-opacity='0.18' stroke-width='1' stroke-dasharray='2 1'%3E%3Cpath d='M-1 1L1 -1M0 6L6 0M0 12L12 0M6 12L12 6M11 13L13 11'/%3E%3C/g%3E%3Cg stroke='%23450a0a' stroke-opacity='0.26' stroke-width='1'%3E%3Cpath d='M0 3L3 0M0 9L9 0M3 12L12 3M9 12L12 9'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-accent-bg-size: 100% 100%, 12px 12px;
+  --sv-accent-shadow: inset 0 1px 0 rgba(254, 202, 202, 0.38), 0 6px 16px -8px rgba(220, 38, 38, 0.65);
 }
 
-/* 4. Spider-Man — Web-Slinger */
+/* 4. Spider-Man — Web-Slinger (Micro-Hex Suit Honeycomb Fabric & Embossed Web Chrome) */
 [data-theme="spider-man"] {
   --sv-bg: #0d0c10;
   --sv-surface: #18141d;
@@ -130,12 +180,28 @@
   --sv-strip-height: 2px;
   --sv-card-border-width: 1px;
   --sv-card-border-color: var(--sv-border);
-  --sv-card-shadow: none;
-  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.72);
-  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.85);
+  --sv-card-shadow: inset 0 1px 0 rgba(244, 63, 94, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 10px 24px -14px rgba(0, 0, 0, 0.85);
+  --sv-chrome-shadow: inset 0 1px 0 rgba(56, 189, 248, 0.12);
+  --sv-poster-border: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.74);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.88);
+  /* Micro-hex honeycomb athletic suit-fabric weave (20x34) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='34' viewBox='0 0 20 34'%3E%3Cpath d='M10 1L20 6.7V18L10 23.7L0 18V6.7ZM10 23.7V34M0 29.3L10 35L20 29.3' fill='none' stroke='%23000000' stroke-opacity='0.34' stroke-width='1'/%3E%3Cpath d='M10 0L20 5.7V17L10 22.7L0 17V5.7ZM10 22.7V34M0 28.3L10 34L20 28.3' fill='none' stroke='%23e2e8f0' stroke-opacity='0.045' stroke-width='0.8'/%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 20px 34px;
+  --sv-surface-bg-image: linear-gradient(180deg, rgba(244, 63, 94, 0.05) 0%, transparent 32%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='28' viewBox='0 0 16 28'%3E%3Cpath d='M8 0.8L16 5.4V14.8L8 19.4L0 14.8V5.4ZM8 19.4V28M0 24L8 28.6L16 24' fill='none' stroke='%23000000' stroke-opacity='0.3' stroke-width='0.9'/%3E%3Cpath d='M8 0L16 4.6V14L8 18.6L0 14V4.6ZM8 18.6V28M0 23.3L8 28L16 23.3' fill='none' stroke='%23f5f3f7' stroke-opacity='0.06' stroke-width='0.75'/%3E%3C/svg%3E");
+  --sv-surface-bg-size: 100% 100%, 16px 28px;
+  /* Subtle embossed spider-web geometry on headers and nav chrome */
+  --sv-header-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='64' viewBox='0 0 140 64'%3E%3Cg fill='none' stroke='%23000000' stroke-opacity='0.34' stroke-width='1.1'%3E%3Cpath d='M0 1L68 65M0 1L124 41M0 1L140 13M28 1L0 65'/%3E%3Cpath d='M24 1Q22 15 11 25M48 1Q43 29 22 49M78 1Q69 39 38 65M110 1Q100 41 68 65'/%3E%3C/g%3E%3Cg fill='none' stroke='%2338bdf8' stroke-opacity='0.11' stroke-width='0.85'%3E%3Cpath d='M0 0L68 64M0 0L124 40M0 0L140 12M28 0L0 64'/%3E%3Cpath d='M24 0Q22 14 11 24M48 0Q43 28 22 48M78 0Q69 38 38 64M110 0Q100 40 68 64'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 0% 0%, rgba(225, 29, 72, 0.14), transparent 65%);
+  --sv-header-bg-size: 140px 64px, 100% 100%;
+  --sv-accent-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.12) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='20' viewBox='0 0 12 20'%3E%3Cpath d='M6 0L12 3.3V10L6 13.3L0 10V3.3ZM6 13.3V20' fill='none' stroke='%23ffffff' stroke-opacity='0.12' stroke-width='0.75'/%3E%3C/svg%3E");
+  --sv-accent-bg-size: 100% 100%, 12px 20px;
+  --sv-accent-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 16px -8px rgba(225, 29, 72, 0.6);
 }
 
-/* 5. X-Men '90s — Mutant Gold (bold comic-panel borders) */
+/* 5. X-Men '90s — 90s Mutant Gold (Ben-Day Halftone Stock & Danger Room Metallic Panel Bevels) */
 [data-theme="xmen-90s"] {
   --sv-bg: #0b1633;
   --sv-surface: #13234d;
@@ -160,12 +226,27 @@
   --sv-strip-height: 2px;
   --sv-card-border-width: 2px;
   --sv-card-border-color: #2f4e9e;
-  --sv-card-shadow: 3px 3px 0 0 rgba(3, 8, 22, 0.85);
+  --sv-card-shadow: inset 0 1px 0 rgba(147, 197, 253, 0.24), inset 1px 0 0 rgba(147, 197, 253, 0.1), inset 0 -1px 0 rgba(3, 8, 22, 0.65), 3px 3px 0 0 rgba(3, 8, 22, 0.85);
+  --sv-chrome-shadow: inset 0 1px 0 rgba(147, 197, 253, 0.18), inset 0 -1px 0 rgba(3, 8, 22, 0.55);
+  --sv-poster-border: 1.5px solid var(--sv-card-border-color);
   --sv-poster-shadow: 3px 3px 0 0 rgba(3, 8, 22, 0.85);
   --sv-poster-shadow-hover: 4px 4px 0 0 rgba(250, 204, 21, 0.45);
+  /* Classic 90s comic stock 45-degree Ben-Day halftone screen (12x12) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Ccircle cx='3' cy='3' r='1.15' fill='%2393c5fd' fill-opacity='0.065'/%3E%3Ccircle cx='9' cy='9' r='1.15' fill='%2393c5fd' fill-opacity='0.065'/%3E%3Ccircle cx='3.6' cy='3.6' r='1.05' fill='%23030816' fill-opacity='0.2'/%3E%3Ccircle cx='9.6' cy='9.6' r='1.05' fill='%23030816' fill-opacity='0.2'/%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 12px 12px;
+  /* Danger Room diagonal brushed steel bevel plate (32x32) */
+  --sv-surface-bg-image: linear-gradient(160deg, rgba(147, 197, 253, 0.08) 0%, transparent 38%, rgba(3, 8, 22, 0.14) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M0 32L32 0M-8 8L8 -8M24 40L40 24' stroke='%2393c5fd' stroke-opacity='0.045' stroke-width='1'/%3E%3Crect x='0' y='0' width='32' height='32' fill='none' stroke='%23030816' stroke-opacity='0.14' stroke-width='1'/%3E%3C/svg%3E");
+  --sv-surface-bg-size: 100% 100%, 32px 32px;
+  --sv-header-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Ccircle cx='2.5' cy='2.5' r='1.1' fill='%23facc15' fill-opacity='0.12'/%3E%3Ccircle cx='7.5' cy='7.5' r='1.1' fill='%23facc15' fill-opacity='0.09'/%3E%3C/svg%3E"),
+    linear-gradient(90deg, rgba(250, 204, 21, 0.08) 0%, transparent 65%);
+  --sv-header-bg-size: 10px 10px, 100% 100%;
+  --sv-accent-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(0, 0, 0, 0.06) 100%);
+  --sv-accent-bg-size: 100% 100%;
+  --sv-accent-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 2px 2px 0 0 rgba(3, 8, 22, 0.72);
 }
 
-/* 6. Sunday Funnies — Light Vintage Newsprint */
+/* 6. Sunday Funnies — Light Vintage Newsprint Paper Fiber & CMYK Print Halftone */
 [data-theme="sunday-funnies"] {
   --sv-bg: #f6f1e3;
   --sv-surface: #fffdf7;
@@ -196,12 +277,25 @@
   --sv-strip-height: 2px;
   --sv-card-border-width: 2px;
   --sv-card-border-color: #2a2724;
-  --sv-card-shadow: 3px 3px 0 0 #2a2724;
+  --sv-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 3px 3px 0 0 #2a2724;
+  --sv-chrome-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --sv-poster-border: 1.5px solid var(--sv-card-border-color);
   --sv-poster-shadow: 3px 3px 0 0 #2a2724;
   --sv-poster-shadow-hover: 4px 4px 0 0 #2a2724;
+  /* Vintage newsprint paper pulp fiber grain & subtle warm specks (96x96) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg stroke='%23786348' stroke-opacity='0.11' stroke-width='0.7' fill='none' stroke-linecap='round'%3E%3Cpath d='M8 12Q13 10 17 13M42 7Q46 10 51 8M74 19Q79 16 83 20M19 36Q24 39 29 36M56 31Q60 28 65 31M85 45Q89 48 93 45M11 61Q15 58 20 62M48 56Q52 59 57 56M73 71Q77 68 82 72M27 83Q32 80 37 84M62 88Q67 86 71 89'/%3E%3C/g%3E%3Cg stroke='%23ffffff' stroke-opacity='0.45' stroke-width='0.7' fill='none'%3E%3Cpath d='M25 18L32 20M66 13L72 11M34 49L41 47M79 60L86 62M15 76L22 74'/%3E%3C/g%3E%3Cg fill='%235c4b37' fill-opacity='0.11'%3E%3Ccircle cx='14' cy='24' r='0.7'/%3E%3Ccircle cx='53' cy='19' r='0.6'/%3E%3Ccircle cx='88' cy='9' r='0.7'/%3E%3Ccircle cx='39' cy='42' r='0.6'/%3E%3Ccircle cx='68' cy='48' r='0.7'/%3E%3Ccircle cx='22' cy='68' r='0.6'/%3E%3Ccircle cx='57' cy='77' r='0.7'/%3E%3Ccircle cx='84' cy='86' r='0.6'/%3E%3Ccircle cx='6' cy='91' r='0.7'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 96px 96px;
+  --sv-surface-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg stroke='%238c7658' stroke-opacity='0.085' stroke-width='0.65' fill='none'%3E%3Cpath d='M6 10Q10 8 14 11M38 15Q42 18 46 15M58 32Q62 29 66 33M18 44Q23 47 27 44M44 58Q48 55 53 59M10 64Q14 66 18 63'/%3E%3C/g%3E%3Cg fill='%235c4b37' fill-opacity='0.075'%3E%3Ccircle cx='26' cy='18' r='0.55'/%3E%3Ccircle cx='54' cy='12' r='0.55'/%3E%3Ccircle cx='12' cy='34' r='0.55'/%3E%3Ccircle cx='36' cy='39' r='0.55'/%3E%3Ccircle cx='64' cy='52' r='0.55'/%3E%3Ccircle cx='28' cy='66' r='0.55'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-surface-bg-size: 72px 72px;
+  /* Classic 4-color CMYK offset print halftone dots on headers */
+  --sv-header-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='3' cy='3' r='1' fill='%2300a8e8' fill-opacity='0.14'/%3E%3Ccircle cx='11' cy='5' r='1' fill='%23e6007e' fill-opacity='0.12'/%3E%3Ccircle cx='6' cy='11' r='1' fill='%23d97706' fill-opacity='0.15'/%3E%3Ccircle cx='13' cy='13' r='0.9' fill='%231a1917' fill-opacity='0.11'/%3E%3C/svg%3E");
+  --sv-header-bg-size: 16px 16px;
+  --sv-accent-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.08) 100%);
+  --sv-accent-bg-size: 100% 100%;
+  --sv-accent-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 2px 2px 0 0 #2a2724;
 }
 
-/* 7. Gotham Noir — Batman · Midnight Vigilante */
+/* 7. Gotham Noir — Batman (Tactical Kevlar / Carbon-Fiber Weave & Rain-Slicked Slate) */
 [data-theme="gotham-noir"] {
   --sv-bg: #07080b;
   --sv-surface: #101218;
@@ -226,12 +320,28 @@
   --sv-strip-height: 2px;
   --sv-card-border-width: 1px;
   --sv-card-border-color: var(--sv-border);
-  --sv-card-shadow: none;
-  --sv-poster-shadow: 0 12px 26px -10px rgba(0, 0, 0, 0.85);
-  --sv-poster-shadow-hover: 0 20px 36px -10px rgba(0, 0, 0, 0.95);
+  --sv-card-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.65), 0 12px 26px -12px rgba(0, 0, 0, 0.92);
+  --sv-chrome-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.08);
+  --sv-poster-border: none;
+  --sv-poster-shadow: 0 12px 26px -10px rgba(0, 0, 0, 0.88);
+  --sv-poster-shadow-hover: 0 20px 36px -10px rgba(0, 0, 0, 0.96);
+  /* Matte rain-slicked slate canvas grain (64x96) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='96' viewBox='0 0 64 96'%3E%3Cg stroke='%23cbd5e1' stroke-opacity='0.036' stroke-width='0.8'%3E%3Cline x1='9' y1='4' x2='8' y2='24'/%3E%3Cline x1='27' y1='18' x2='26' y2='42'/%3E%3Cline x1='48' y1='8' x2='47' y2='30'/%3E%3Cline x1='16' y1='52' x2='15' y2='76'/%3E%3Cline x1='38' y1='60' x2='37' y2='86'/%3E%3Cline x1='57' y1='44' x2='56' y2='66'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='0.025'%3E%3Crect x='4' y='34' width='1' height='1'/%3E%3Crect x='33' y='12' width='1' height='1'/%3E%3Crect x='52' y='78' width='1' height='1'/%3E%3Crect x='21' y='88' width='1' height='1'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 64px 96px;
+  /* Diagonal 2x2 tactical Kevlar / carbon-fiber weave (16x16 rendered at 12x12) */
+  --sv-surface-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, transparent 28%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cg fill='%23cbd5e1' fill-opacity='0.055'%3E%3Crect x='0' y='0' width='7' height='3'/%3E%3Crect x='8' y='4' width='7' height='3'/%3E%3Crect x='0' y='8' width='7' height='3'/%3E%3Crect x='8' y='12' width='7' height='3'/%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.34'%3E%3Crect x='0' y='3' width='8' height='1'/%3E%3Crect x='8' y='7' width='8' height='1'/%3E%3Crect x='0' y='11' width='8' height='1'/%3E%3Crect x='8' y='15' width='8' height='1'/%3E%3Crect x='7' y='0' width='1' height='4'/%3E%3Crect x='15' y='4' width='1' height='4'/%3E%3Crect x='7' y='8' width='1' height='4'/%3E%3Crect x='15' y='12' width='1' height='4'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-surface-bg-size: 100% 100%, 12px 12px;
+  --sv-header-bg-image: radial-gradient(circle at 14% 0%, rgba(245, 158, 11, 0.16), transparent 66%);
+  --sv-header-bg-size: 100% 100%;
+  /* Warm Bat-Signal radial amber glow on primary buttons */
+  --sv-accent-bg-image: radial-gradient(circle at 50% 0%, rgba(254, 243, 199, 0.34), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.12) 100%);
+  --sv-accent-bg-size: 100% 100%, 100% 100%;
+  --sv-accent-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.52), 0 0 18px -4px rgba(245, 158, 11, 0.48);
 }
 
-/* 8. Stark HUD — Avengers · Titanium & Arc */
+/* 8. Stark HUD — Avengers (Brushed Titanium / Machined Gunmetal & Arc-Reactor Grid) */
 [data-theme="stark-hud"] {
   --sv-bg: #0a0d11;
   --sv-surface: #131820;
@@ -256,12 +366,28 @@
   --sv-strip-height: 2px;
   --sv-card-border-width: 1px;
   --sv-card-border-color: var(--sv-border);
-  --sv-card-shadow: none;
-  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.75);
-  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.9);
+  --sv-card-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.19), inset 0 -1px 0 rgba(0, 0, 0, 0.55), 0 10px 24px -14px rgba(0, 0, 0, 0.88);
+  --sv-chrome-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.14), inset -1px 0 0 rgba(6, 182, 212, 0.08);
+  --sv-poster-border: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.78);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.92);
+  /* Horizontal brushed titanium / machined gunmetal grain (160x32) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='32' viewBox='0 0 160 32'%3E%3Cg stroke='%23cbd5e1' stroke-opacity='0.042' stroke-width='0.8'%3E%3Cline x1='0' y1='2' x2='160' y2='2'/%3E%3Cline x1='12' y1='7' x2='118' y2='7'/%3E%3Cline x1='0' y1='13' x2='160' y2='13'/%3E%3Cline x1='46' y1='19' x2='152' y2='19'/%3E%3Cline x1='0' y1='25' x2='160' y2='25'/%3E%3Cline x1='4' y1='30' x2='96' y2='30'/%3E%3C/g%3E%3Cg stroke='%23000000' stroke-opacity='0.22' stroke-width='0.8'%3E%3Cline x1='0' y1='4' x2='160' y2='4'/%3E%3Cline x1='0' y1='10' x2='160' y2='10'/%3E%3Cline x1='0' y1='16' x2='160' y2='16'/%3E%3Cline x1='0' y1='22' x2='160' y2='22'/%3E%3Cline x1='0' y1='28' x2='160' y2='28'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 160px 32px;
+  --sv-surface-bg-image: linear-gradient(180deg, rgba(226, 232, 240, 0.065) 0%, transparent 28%, rgba(0, 0, 0, 0.12) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='24' viewBox='0 0 128 24'%3E%3Cg stroke='%23e2e8f0' stroke-opacity='0.055' stroke-width='0.75'%3E%3Cline x1='0' y1='2' x2='128' y2='2'/%3E%3Cline x1='14' y1='6' x2='108' y2='6'/%3E%3Cline x1='0' y1='11' x2='128' y2='11'/%3E%3Cline x1='24' y1='16' x2='122' y2='16'/%3E%3Cline x1='0' y1='21' x2='128' y2='21'/%3E%3C/g%3E%3Cg stroke='%23000000' stroke-opacity='0.24' stroke-width='0.75'%3E%3Cline x1='0' y1='4' x2='128' y2='4'/%3E%3Cline x1='0' y1='9' x2='128' y2='9'/%3E%3Cline x1='0' y1='14' x2='128' y2='14'/%3E%3Cline x1='0' y1='19' x2='128' y2='19'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-surface-bg-size: 100% 100%, 128px 24px;
+  /* Faint arc-reactor cyan precision HUD hairline grid + micro crosshairs (24x24) */
+  --sv-header-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M24 0H0V24' fill='none' stroke='%2306b6d4' stroke-opacity='0.095' stroke-width='0.75'/%3E%3Cpath d='M0 0H3M0 0V3' fill='none' stroke='%2322d3ee' stroke-opacity='0.22' stroke-width='1'/%3E%3C/svg%3E"),
+    linear-gradient(90deg, rgba(6, 182, 212, 0.08) 0%, transparent 65%);
+  --sv-header-bg-size: 24px 24px, 100% 100%;
+  --sv-accent-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(0, 0, 0, 0.12) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='16' viewBox='0 0 80 16'%3E%3Cline x1='0' y1='4' x2='80' y2='4' stroke='%23ffffff' stroke-opacity='0.08' stroke-width='0.75'/%3E%3Cline x1='0' y1='12' x2='80' y2='12' stroke='%23000000' stroke-opacity='0.14' stroke-width='0.75'/%3E%3C/svg%3E");
+  --sv-accent-bg-size: 100% 100%, 80px 16px;
+  --sv-accent-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 14px -5px rgba(6, 182, 212, 0.35);
 }
 
-/* 9. Power Play '91 — Nintendo Power · 90s Print Zine */
+/* 9. Power Play '91 — Nintendo Power (Molded Cartridge Pebble Plastic & 90s Print Halftone) */
 [data-theme="power-play"] {
   --sv-bg: #121216;
   --sv-surface: #1b1b22;
@@ -286,37 +412,358 @@
   --sv-strip-height: 2px;
   --sv-card-border-width: 1px;
   --sv-card-border-color: var(--sv-border);
-  --sv-card-shadow: none;
-  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.72);
-  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.85);
+  /* Recessed NES/SNES cartridge-ridge bevel shadow */
+  --sv-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 3px 0 rgba(0, 0, 0, 0.18), inset 0 -2px 0 rgba(0, 0, 0, 0.45), 0 10px 22px -14px rgba(0, 0, 0, 0.85);
+  --sv-chrome-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+  --sv-poster-border: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.74);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.88);
+  /* Matte pebble-grain molded NES/SNES cartridge plastic texture (32x32) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='%23ffffff' fill-opacity='0.042'%3E%3Ccircle cx='3' cy='4' r='0.8'/%3E%3Ccircle cx='12' cy='9' r='0.75'/%3E%3Ccircle cx='22' cy='3' r='0.8'/%3E%3Ccircle cx='29' cy='11' r='0.75'/%3E%3Ccircle cx='6' cy='17' r='0.8'/%3E%3Ccircle cx='17' cy='21' r='0.75'/%3E%3Ccircle cx='26' cy='19' r='0.8'/%3E%3Ccircle cx='10' cy='28' r='0.75'/%3E%3Ccircle cx='21' cy='29' r='0.8'/%3E%3Ccircle cx='30' cy='26' r='0.75'/%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.26'%3E%3Ccircle cx='3' cy='5.2' r='0.8'/%3E%3Ccircle cx='12' cy='10.2' r='0.75'/%3E%3Ccircle cx='22' cy='4.2' r='0.8'/%3E%3Ccircle cx='29' cy='12.2' r='0.75'/%3E%3Ccircle cx='6' cy='18.2' r='0.8'/%3E%3Ccircle cx='17' cy='22.2' r='0.75'/%3E%3Ccircle cx='26' cy='20.2' r='0.8'/%3E%3Ccircle cx='10' cy='29.2' r='0.75'/%3E%3Ccircle cx='21' cy='30.2' r='0.8'/%3E%3Ccircle cx='30' cy='27.2' r='0.75'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 32px 32px;
+  --sv-surface-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, transparent 24%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='%23ffffff' fill-opacity='0.048'%3E%3Ccircle cx='3' cy='4' r='0.7'/%3E%3Ccircle cx='11' cy='7' r='0.65'/%3E%3Ccircle cx='19' cy='3' r='0.7'/%3E%3Ccircle cx='6' cy='14' r='0.65'/%3E%3Ccircle cx='15' cy='16' r='0.7'/%3E%3Ccircle cx='22' cy='12' r='0.65'/%3E%3Ccircle cx='9' cy='21' r='0.7'/%3E%3Ccircle cx='20' cy='22' r='0.65'/%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.24'%3E%3Ccircle cx='3' cy='5' r='0.7'/%3E%3Ccircle cx='11' cy='8' r='0.65'/%3E%3Ccircle cx='19' cy='4' r='0.7'/%3E%3Ccircle cx='6' cy='15' r='0.65'/%3E%3Ccircle cx='15' cy='17' r='0.7'/%3E%3Ccircle cx='22' cy='13' r='0.65'/%3E%3Ccircle cx='9' cy='22' r='0.7'/%3E%3Ccircle cx='20' cy='23' r='0.65'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-surface-bg-size: 100% 100%, 24px 24px;
+  /* 90s print-zine halftone dots + Nintendo red/violet sheen */
+  --sv-header-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Ccircle cx='3' cy='3' r='1' fill='%237c6cf6' fill-opacity='0.14'/%3E%3Ccircle cx='9' cy='9' r='1' fill='%23e60012' fill-opacity='0.11'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, rgba(230, 0, 18, 0.1) 0%, transparent 45%, rgba(124, 108, 246, 0.11) 100%);
+  --sv-header-bg-size: 12px 12px, 100% 100%;
+  --sv-accent-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(0, 0, 0, 0.16) 100%);
+  --sv-accent-bg-size: 100% 100%;
+  --sv-accent-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(0, 0, 0, 0.32), 0 6px 14px -8px rgba(230, 0, 18, 0.6);
+}
+
+/* 10. Weapon X — Wolverine (Brushed Raw Adamantium & Subtle Diagonal Claw-Score Reliefs) */
+[data-theme="wolverine-adamantium"] {
+  --sv-bg: #0d0c0a;
+  --sv-surface: #171512;
+  --sv-surface-hover: #211e1a;
+  --sv-surface-elevated: #1e1b17;
+  --sv-border: #2e2a24;
+  --sv-border-strong: #4a443b;
+  --sv-text: #f5f3ee;
+  --sv-text-muted: #a8a298;
+  --sv-text-subtle: #787268;
+  --sv-accent: #eab308;
+  --sv-accent-hover: #facc15;
+  --sv-accent-fg: #09090b;
+  --sv-accent-text: #facc15;
+  --sv-accent-soft: rgba(234, 179, 8, 0.15);
+  --sv-accent-secondary: #991b1b;
+  --sv-highlight: #facc15;
+  --sv-danger: #dc2626;
+  --sv-success: #22c55e;
+  --sv-warning: #eab308;
+  --sv-strip-gradient: linear-gradient(90deg, #eab308 0 58%, #991b1b 58% 76%, #64748b 76% 100%);
+  --sv-strip-height: 2px;
+  --sv-card-border-width: 1px;
+  --sv-card-border-color: var(--sv-border);
+  --sv-card-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.6), 0 12px 24px -14px rgba(0, 0, 0, 0.9);
+  --sv-chrome-shadow: inset 0 1px 0 rgba(226, 232, 240, 0.14);
+  --sv-poster-border: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.8);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.94);
+  /* Forged raw adamantium brushed grain + subtle triple diagonal claw-score reliefs (144x96) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='96' viewBox='0 0 144 96'%3E%3Cg stroke='%23d6d3d1' stroke-opacity='0.036' stroke-width='0.75'%3E%3Cline x1='0' y1='6' x2='144' y2='6'/%3E%3Cline x1='18' y1='22' x2='128' y2='22'/%3E%3Cline x1='0' y1='42' x2='144' y2='42'/%3E%3Cline x1='8' y1='64' x2='118' y2='64'/%3E%3Cline x1='0' y1='84' x2='144' y2='84'/%3E%3C/g%3E%3Cg stroke='%23000000' stroke-opacity='0.34' stroke-width='1.1' stroke-linecap='round'%3E%3Cline x1='16' y1='86' x2='78' y2='10'/%3E%3Cline x1='28' y1='88' x2='90' y2='12'/%3E%3Cline x1='40' y1='90' x2='102' y2='14'/%3E%3C/g%3E%3Cg stroke='%23e2e8f0' stroke-opacity='0.065' stroke-width='0.7' stroke-linecap='round'%3E%3Cline x1='17' y1='86' x2='79' y2='10'/%3E%3Cline x1='29' y1='88' x2='91' y2='12'/%3E%3Cline x1='41' y1='90' x2='103' y2='14'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 144px 96px;
+  --sv-surface-bg-image: linear-gradient(180deg, rgba(226, 232, 240, 0.06) 0%, transparent 28%, rgba(0, 0, 0, 0.16) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='48' viewBox='0 0 96 48'%3E%3Cg stroke='%23e2e8f0' stroke-opacity='0.048' stroke-width='0.7'%3E%3Cline x1='0' y1='5' x2='96' y2='5'/%3E%3Cline x1='10' y1='17' x2='86' y2='17'/%3E%3Cline x1='0' y1='29' x2='96' y2='29'/%3E%3Cline x1='14' y1='41' x2='92' y2='41'/%3E%3C/g%3E%3Cg stroke='%23000000' stroke-opacity='0.28' stroke-width='0.9'%3E%3Cline x1='54' y1='44' x2='82' y2='4'/%3E%3Cline x1='62' y1='44' x2='90' y2='4'/%3E%3C/g%3E%3Cg stroke='%23f8fafc' stroke-opacity='0.06' stroke-width='0.65'%3E%3Cline x1='55' y1='44' x2='83' y2='4'/%3E%3Cline x1='63' y1='44' x2='91' y2='4'/%3E%3C/g%3E%3C/svg%3E");
+  --sv-surface-bg-size: 100% 100%, 96px 48px;
+  --sv-header-bg-image: linear-gradient(125deg, rgba(234, 179, 8, 0.1) 0%, transparent 48%, rgba(153, 27, 27, 0.11) 100%);
+  --sv-header-bg-size: 100% 100%;
+  --sv-accent-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(0, 0, 0, 0.12) 100%);
+  --sv-accent-bg-size: 100% 100%;
+  --sv-accent-shadow: inset 0 1px 0 rgba(254, 249, 195, 0.52), 0 6px 16px -8px rgba(234, 179, 8, 0.5);
+}
+
+/* 11. Viltrumite Blue — Invincible (Electric Cobalt & Athletic Micro-Dot Neoprene Suit Mesh) */
+[data-theme="invincible-hero"] {
+  --sv-bg: #091426;
+  --sv-surface: #10203a;
+  --sv-surface-hover: #172d50;
+  --sv-surface-elevated: #15294a;
+  --sv-border: #1e3a66;
+  --sv-border-strong: #2e5696;
+  --sv-text: #f1f7ff;
+  --sv-text-muted: #9bb6d9;
+  --sv-text-subtle: #6d8bb5;
+  --sv-accent: #facc15;
+  --sv-accent-hover: #fde047;
+  --sv-accent-fg: #09090b;
+  --sv-accent-text: #38bdf8;
+  --sv-accent-soft: rgba(56, 189, 248, 0.16);
+  --sv-accent-secondary: #38bdf8;
+  --sv-highlight: #38bdf8;
+  --sv-danger: #f87171;
+  --sv-success: #22c55e;
+  --sv-warning: #facc15;
+  --sv-strip-gradient: linear-gradient(90deg, #38bdf8 0 42%, #facc15 42% 82%, #1d4ed8 82% 100%);
+  --sv-strip-height: 2px;
+  --sv-card-border-width: 1px;
+  --sv-card-border-color: var(--sv-border);
+  --sv-card-shadow: inset 0 1px 0 rgba(56, 189, 248, 0.22), inset 0 -1px 0 rgba(2, 6, 23, 0.55), 0 12px 24px -14px rgba(2, 6, 23, 0.9);
+  --sv-chrome-shadow: inset 0 1px 0 rgba(56, 189, 248, 0.16);
+  --sv-poster-border: none;
+  --sv-poster-shadow: 0 10px 24px -10px rgba(2, 6, 23, 0.78);
+  --sv-poster-shadow-hover: 0 18px 34px -10px rgba(2, 6, 23, 0.92);
+  /* Athletic micro-dot neoprene suit mesh (14x14) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Ccircle cx='3.5' cy='3.5' r='1.05' fill='%23020617' fill-opacity='0.34'/%3E%3Ccircle cx='10.5' cy='10.5' r='1.05' fill='%23020617' fill-opacity='0.34'/%3E%3Ccircle cx='3.5' cy='2.7' r='0.65' fill='%2338bdf8' fill-opacity='0.075'/%3E%3Ccircle cx='10.5' cy='9.7' r='0.65' fill='%2338bdf8' fill-opacity='0.075'/%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 14px 14px;
+  --sv-surface-bg-image: linear-gradient(180deg, rgba(56, 189, 248, 0.075) 0%, transparent 32%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Ccircle cx='2.5' cy='2.5' r='0.85' fill='%23020617' fill-opacity='0.3'/%3E%3Ccircle cx='7.5' cy='7.5' r='0.85' fill='%23020617' fill-opacity='0.3'/%3E%3Ccircle cx='2.5' cy='1.9' r='0.55' fill='%237dd3fc' fill-opacity='0.085'/%3E%3Ccircle cx='7.5' cy='6.9' r='0.55' fill='%237dd3fc' fill-opacity='0.085'/%3E%3C/svg%3E");
+  --sv-surface-bg-size: 100% 100%, 10px 10px;
+  --sv-header-bg-image: radial-gradient(circle at 0% 0%, rgba(56, 189, 248, 0.2), transparent 64%),
+    linear-gradient(125deg, rgba(250, 204, 21, 0.08) 0%, transparent 55%);
+  --sv-header-bg-size: 100% 100%, 100% 100%;
+  --sv-accent-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(0, 0, 0, 0.08) 100%);
+  --sv-accent-bg-size: 100% 100%;
+  --sv-accent-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 16px -8px rgba(250, 204, 21, 0.5);
+}
+
+/* 12. Chock'lit Shoppe — Archie (Light Glossy Comic Digest & Retro Diner Enamel) */
+[data-theme="riverdale-pop"] {
+  --sv-bg: #fbf6ee;
+  --sv-surface: #ffffff;
+  --sv-surface-hover: #f2e8d8;
+  --sv-surface-elevated: #f5ecde;
+  --sv-border: #d7c9b4;
+  --sv-border-strong: #2a221e;
+  --sv-text: #1f1a17;
+  --sv-text-muted: #5a4f48;
+  --sv-text-subtle: #786b62;
+  --sv-accent: #d92638;
+  --sv-accent-hover: #be1b2c;
+  --sv-accent-fg: #ffffff;
+  --sv-accent-text: #b81d2d;
+  --sv-accent-soft: rgba(217, 38, 56, 0.1);
+  --sv-accent-secondary: #0d9488;
+  --sv-highlight: #0d9488;
+  --sv-danger: #b91c1c;
+  --sv-success: #047857;
+  --sv-warning: #b45309;
+  --sv-strip-gradient: linear-gradient(
+    90deg,
+    #d92638 0 42%,
+    #ffffff 42% 48%,
+    #0d9488 48% 100%
+  );
+  --sv-strip-height: 3px;
+  --sv-card-border-width: 1px;
+  --sv-card-border-color: #d7c9b4;
+  --sv-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 8px 20px -14px rgba(42, 34, 30, 0.22);
+  --sv-chrome-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 0 rgba(42, 34, 30, 0.06);
+  --sv-poster-border: 1px solid rgba(42, 34, 30, 0.16);
+  --sv-poster-shadow: 0 10px 22px -12px rgba(42, 34, 30, 0.3);
+  --sv-poster-shadow-hover: 0 16px 30px -12px rgba(42, 34, 30, 0.42);
+  /* Subtle glossy comic-digest paper & retro diner enamel micro-texture (48x48) */
+  --sv-canvas-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='%230d9488' fill-opacity='0.045'%3E%3Ccircle cx='6' cy='6' r='0.85'/%3E%3Ccircle cx='30' cy='30' r='0.85'/%3E%3C/g%3E%3Cg fill='%23d92638' fill-opacity='0.04'%3E%3Ccircle cx='30' cy='6' r='0.8'/%3E%3Ccircle cx='6' cy='30' r='0.8'/%3E%3C/g%3E%3Cpath d='M0 24L24 0M24 48L48 24' stroke='%23ffffff' stroke-opacity='0.55' stroke-width='0.8'/%3E%3C/svg%3E");
+  --sv-canvas-bg-size: 48px 48px;
+  --sv-surface-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(251, 246, 238, 0.25) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Ccircle cx='4' cy='4' r='0.6' fill='%238c7658' fill-opacity='0.07'/%3E%3Ccircle cx='16' cy='16' r='0.6' fill='%230d9488' fill-opacity='0.06'/%3E%3C/svg%3E");
+  --sv-surface-bg-size: 100% 100%, 24px 24px;
+  /* Retro diner enamel diagonal stripe sheen + digest halftone */
+  --sv-header-bg-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='4' cy='4' r='0.95' fill='%230d9488' fill-opacity='0.14'/%3E%3Ccircle cx='12' cy='12' r='0.95' fill='%23d92638' fill-opacity='0.12'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, rgba(13, 148, 136, 0.08) 0%, transparent 50%, rgba(217, 38, 56, 0.07) 100%);
+  --sv-header-bg-size: 16px 16px, 100% 100%;
+  --sv-accent-bg-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(0, 0, 0, 0.08) 100%);
+  --sv-accent-bg-size: 100% 100%;
+  --sv-accent-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 6px 14px -8px rgba(217, 38, 56, 0.45);
 }
 
 /* ============================================================================
- * Editorial Surface & Poster Primitives
+ * Tactile Surface, Chrome, Accent & Poster Primitives (60fps static tiles)
  * ========================================================================== */
+
+.sv-canvas {
+  background-color: var(--sv-bg);
+  background-image: var(--sv-canvas-bg-image, none);
+  background-size: var(--sv-canvas-bg-size, auto);
+  background-repeat: repeat;
+}
+
+.sv-chrome {
+  background-image: var(--sv-surface-bg-image, none);
+  background-size: var(--sv-surface-bg-size, auto);
+  background-repeat: repeat;
+  box-shadow: var(--sv-chrome-shadow, none);
+}
 
 .sv-panel {
   border-width: var(--sv-card-border-width, 1px);
   border-color: var(--sv-card-border-color, var(--sv-border));
+  background-image: var(--sv-surface-bg-image, none);
+  background-size: var(--sv-surface-bg-size, auto);
+  background-repeat: repeat;
   box-shadow: var(--sv-card-shadow, none);
 }
 
+.sv-themed-header {
+  background-image: var(--sv-header-bg-image, none);
+  background-size: var(--sv-header-bg-size, auto);
+  background-repeat: repeat;
+}
+
+/* Scoped strictly to interactive buttons/links/preview chips — never tiny progress bars or dots */
+.sv-accent-surface,
+button.bg-accent,
+a.bg-accent {
+  background-image: var(--sv-accent-bg-image, none);
+  background-size: var(--sv-accent-bg-size, auto);
+  background-repeat: repeat;
+  box-shadow: var(--sv-accent-shadow, none);
+}
+
 .sv-poster {
+  position: relative;
+  border: var(--sv-poster-border, none);
   box-shadow: var(--sv-poster-shadow);
-  transition: box-shadow 220ms ease, border-color 220ms ease;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, border-color 200ms ease;
 }
 
-.group:hover .sv-poster,
-.sv-poster:hover {
-  box-shadow: var(--sv-poster-shadow-hover);
+/* Crisp top-right glossy page-corner curl sheen (pointer-events: none so Admin buttons stay 100% clickable) */
+.sv-poster:not(.sv-poster-mini)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    225deg,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.18) 44%,
+    rgba(0, 0, 0, 0.24) 50%,
+    transparent 52%
+  );
+  clip-path: polygon(100% 0, 0 0, 100% 100%);
+  opacity: 0;
+  transform: scale(0.55);
+  transform-origin: top right;
+  transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-[data-theme="xmen-90s"] .sv-poster,
-[data-theme="sunday-funnies"] .sv-poster {
-  border: 1.5px solid var(--sv-card-border-color);
+/* Wrap hover rack-lift & corner curl in hover:hover so touchscreens never get sticky hover states */
+@media (hover: hover) {
+  .group:hover .sv-poster:not(.sv-poster-mini),
+  .sv-poster:not(.sv-poster-mini):hover {
+    transform: translateY(-4px);
+    box-shadow: var(--sv-poster-shadow-hover), 0 0 0 1px color-mix(in srgb, var(--sv-accent) 45%, transparent);
+  }
+
+  .group:hover .sv-poster:not(.sv-poster-mini)::after,
+  .sv-poster:not(.sv-poster-mini):hover::after {
+    opacity: 0.9;
+    transform: scale(1);
+  }
 }
 
-/* Cinematic Hero Backdrop & Contrast-Safe Scrim (Safeguard 2) */
+.group:active .sv-poster:not(.sv-poster-mini),
+.sv-poster:not(.sv-poster-mini):active {
+  transform: translateY(-1px) scale(0.968);
+}
+
+/* ============================================================================
+ * Tactile Comic Micro-Animations (GPU-only transform/opacity, <= 240ms)
+ * ========================================================================== */
+
+@keyframes sv-panel-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sv-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sv-turn-next {
+  from {
+    opacity: 0.72;
+    transform: translate3d(20px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sv-turn-prev {
+  from {
+    opacity: 0.72;
+    transform: translate3d(-20px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sv-action-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.26);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.sv-panel-enter {
+  animation: sv-panel-pop 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sv-card-enter {
+  animation: sv-card-rise 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--sv-stagger, 0ms);
+}
+
+.sv-turn-next {
+  animation: sv-turn-next 185ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sv-turn-prev {
+  animation: sv-turn-prev 185ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sv-pop {
+  animation: sv-action-pop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sv-poster,
+  .sv-poster::after,
+  .sv-panel-enter,
+  .sv-card-enter,
+  .sv-turn-next,
+  .sv-turn-prev,
+  .sv-pop {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .sv-poster::after {
+    display: none !important;
+  }
+}
+
+/* Cinematic Hero Backdrop & Contrast-Safe Scrim */
 .sv-hero-backdrop {
   opacity: 0.34;
 }
@@ -344,56 +791,13 @@
 }
 
 /* ============================================================================
- * Theme Personality Accents (subtle CSS-only header textures)
+ * Theme Personality Accents
  * ========================================================================== */
 
 .sv-accent-strip {
   height: var(--sv-strip-height, 0px);
   background: var(--sv-strip-gradient, none);
   pointer-events: none;
-}
-
-/* Subtle halftone / web-dot header texture for Spider-Man */
-[data-theme="spider-man"] .sv-themed-header {
-  background-image:
-    radial-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 1px),
-    radial-gradient(rgba(225, 29, 72, 0.08) 1px, transparent 1px);
-  background-size: 14px 14px;
-  background-position: 0 0, 7px 7px;
-}
-
-/* Subtle vintage CMYK halftone dot header texture for Sunday Funnies */
-[data-theme="sunday-funnies"] .sv-themed-header {
-  background-image: radial-gradient(rgba(42, 39, 36, 0.09) 1px, transparent 1px);
-  background-size: 10px 10px;
-}
-
-/* Subtle royal-blue radial sheen in Superman sidebar/header */
-[data-theme="superman"] .sv-themed-header {
-  background-image: radial-gradient(circle at 0% 0%, rgba(37, 99, 235, 0.22), transparent 70%);
-}
-
-/* Subtle rain-slicked amber spotlight sheen in Gotham Noir */
-[data-theme="gotham-noir"] .sv-themed-header {
-  background-image: radial-gradient(circle at 12% 0%, rgba(245, 158, 11, 0.14), transparent 68%);
-}
-
-/* Subtle precision HUD hairline grid in Stark HUD */
-[data-theme="stark-hud"] .sv-themed-header {
-  background-image:
-    linear-gradient(rgba(6, 182, 212, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(6, 182, 212, 0.06) 1px, transparent 1px);
-  background-size: 16px 16px;
-}
-
-/* Subtle diagonal cartridge stripe sheen in Power Play '91 */
-[data-theme="power-play"] .sv-themed-header {
-  background-image: linear-gradient(
-    135deg,
-    rgba(230, 0, 18, 0.09) 0%,
-    transparent 45%,
-    rgba(124, 108, 246, 0.09) 100%
-  );
 }
 
 /* Subtle 4-bandana color accent dots for TMNT */
@@ -450,7 +854,18 @@
 
 /* ============================================================================
  * Dark-Room Flagship Reader Isolation & `.sv-on-dark` Cover Scrim Protection
+ * Keeps the Flagship Reader completely clean and untextured across all 9 themes.
  * ========================================================================== */
+
+.sv-reader-root {
+  --sv-canvas-bg-image: none;
+  --sv-surface-bg-image: none;
+  --sv-header-bg-image: none;
+  --sv-accent-bg-image: none;
+  --sv-accent-shadow: none;
+  --sv-chrome-shadow: none;
+  background-image: none;
+}
 
 [data-theme-mode="light"] .sv-reader-root,
 .sv-reader-root[data-reader-dark="true"] {
@@ -472,11 +887,19 @@
 }
 
 .sv-reader-root .sv-panel,
+.sv-reader-root .sv-chrome,
+.sv-reader-root .sv-themed-header,
 .sv-reader-root .rounded-lg.border.bg-card,
 .sv-reader-root .rounded-xl.border.bg-card {
   border-width: 1px;
   border-color: var(--sv-border);
+  background-image: none;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.sv-reader-root :is(.sv-accent-surface, button.bg-accent, a.bg-accent) {
+  background-image: none;
+  box-shadow: none;
 }
 
 .sv-reader-root header.border-b,

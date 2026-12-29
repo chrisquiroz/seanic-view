@@ -9,6 +9,11 @@ export interface ContainerInspectResult {
   comicInfoXml: string | null;
 }
 
+export interface ContainerInspectWithCoverResult extends ContainerInspectResult {
+  coverPage?: ExtractedPage | null;
+  coverError?: string;
+}
+
 export interface ExtractPageOptions {
   targetWidth?: number;
 }
@@ -25,6 +30,10 @@ export interface ExtractedPage {
 export interface ComicContainerAdapter {
   readonly format: DetectedFormat;
   inspect(filePath: string): Promise<ContainerInspectResult>;
+  inspectWithCover?(
+    filePath: string,
+    options?: ExtractPageOptions
+  ): Promise<ContainerInspectWithCoverResult>;
   extractPage(filePath: string, page: IssuePageMeta, options?: ExtractPageOptions): Promise<ExtractedPage>;
   extractPagesBatch?(
     filePath: string,

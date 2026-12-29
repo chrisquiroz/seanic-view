@@ -12,7 +12,7 @@
     "dev": "npm run build -w @seanic-view/shared && concurrently -k -n shared,api,web -c cyan,green,magenta \"npm run dev -w @seanic-view/shared\" \"npm run dev -w @seanic-view/api\" \"npm run dev -w @seanic-view/web\"",
     "build": "npm run build -w @seanic-view/shared && npm run build -w @seanic-view/api && npm run build -w @seanic-view/web",
     "typecheck": "npm run build -w @seanic-view/shared && npm run typecheck -w @seanic-view/api && npm run typecheck -w @seanic-view/web",
-    "start": "npm run start -w @seanic-view/api"
+    "start": "node --max-old-space-size=4096 apps/api/dist/index.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

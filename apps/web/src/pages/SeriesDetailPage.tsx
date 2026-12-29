@@ -16,7 +16,7 @@ import {
   Plus,
   Sparkles,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Issue, MetadataMatchStatus, SeriesDetailResponse } from '@seanic-view/shared';
 import { AddToShelfModal } from '../components/AddToShelfModal';
@@ -327,7 +327,7 @@ export function SeriesDetailPage() {
               </span>
               {series.publisher && (
                 <Link
-                  to={`/library?q=${encodeURIComponent(series.publisher)}`}
+                  to={`/library?publisher=${encodeURIComponent(series.publisher)}`}
                   className="text-accent-text hover:underline"
                 >
                   More from {series.publisher}
@@ -396,7 +396,10 @@ export function SeriesDetailPage() {
                   : 'border-line bg-card/80 text-ink-muted hover:bg-card-hover hover:text-ink'
               }`}
             >
-              <Heart className={`h-3.5 w-3.5 ${sMeta.isFavorite ? 'fill-current' : ''}`} />
+              <Heart
+                key={`series-fav-${sMeta.isFavorite ? 'on' : 'off'}`}
+                className={`h-3.5 w-3.5 ${sMeta.isFavorite ? 'sv-pop fill-current' : ''}`}
+              />
               {sMeta.isFavorite ? 'Favorited' : 'Favorite'}
             </button>
 
@@ -557,7 +560,7 @@ export function SeriesDetailPage() {
           <p className="text-xs text-ink-muted">No readable issues were found in this series.</p>
         ) : (
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-x-5">
-            {issues.map((issue) => {
+            {issues.map((issue, idx) => {
               const numLabel = formatIssueNumber(issue.issueNumberText);
               const prog = issue.progress ?? null;
               const isRead = Boolean(prog?.isCompleted);
@@ -569,9 +572,12 @@ export function SeriesDetailPage() {
                   ? Math.min(99, Math.max(4, Math.round(((prog.currentPage + 1) / issue.pageCount) * 100)))
                   : 0;
               const isBusy = busyIssueId === issue.id;
+              const staggerStyle =
+                idx < 12 ? ({ '--sv-stagger': `${idx * 20}ms` } as CSSProperties) : undefined;
+              const enterClass = idx < 12 ? 'sv-card-enter' : '';
 
               return (
-                <div key={issue.id} className="group flex flex-col">
+                <div key={issue.id} style={staggerStyle} className={`group flex flex-col ${enterClass}`}>
                   <Link
                     to={`/read/${encodeURIComponent(issue.id)}`}
                     className="sv-poster relative aspect-[2/3] w-full overflow-hidden rounded-md bg-card-elevated ring-1 ring-black/15"
@@ -651,7 +657,10 @@ export function SeriesDetailPage() {
                           isFav ? 'text-rose-400 hover:bg-rose-500/15' : 'text-ink-subtle hover:bg-card-hover hover:text-ink'
                         }`}
                       >
-                        <Heart className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} />
+                        <Heart
+                          key={`fav-${issue.id}-${isFav ? 'on' : 'off'}`}
+                          className={`h-3.5 w-3.5 ${isFav ? 'sv-pop fill-current' : ''}`}
+                        />
                       </button>
                       <button
                         type="button"
@@ -668,7 +677,7 @@ export function SeriesDetailPage() {
                         {isBusy ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : isRead ? (
-                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <CheckCircle2 key={`read-${issue.id}-on`} className="sv-pop h-3.5 w-3.5" />
                         ) : (
                           <Circle className="h-3.5 w-3.5" />
                         )}

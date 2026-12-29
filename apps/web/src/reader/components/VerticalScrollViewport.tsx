@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ManifestPage } from '@seanic-view/shared';
 import { api, formatIssueNumber } from '../../lib/api';
+import { ResilientPageImage, type PageImageStatus } from './ResilientPageImage';
 
 interface VerticalScrollViewportProps {
   issueId: string;
@@ -56,6 +57,7 @@ export function VerticalScrollViewport({
   const initialScrolledRef = useRef<boolean>(false);
 
   const [loadedPages, setLoadedPages] = useState<Set<number>>(() => new Set());
+  const [erroredPages, setErroredPages] = useState<Set<number>>(() => new Set());
   const [mountedMaxRadiusPage, setMountedMaxRadiusPage] = useState(activePage);
 
   useEffect(() => {
@@ -64,6 +66,7 @@ export function VerticalScrollViewport({
 
   useEffect(() => {
     setLoadedPages(new Set());
+    setErroredPages(new Set());
     initialScrolledRef.current = false;
   }, [issueId, autoTrim]);
 
@@ -174,6 +177,7 @@ export function VerticalScrollViewport({
           const shouldMount =
             Math.abs(visiblePos - activeVisiblePos) <= MOUNT_WINDOW || loadedPages.has(page.index);
           const isLoaded = loadedPages.has(page.index);
+          const isErrored = erroredPages.has(page.index);
           const aspect = page.width && page.height ? `${page.width} / ${page.height}` : '2 / 3';
 
           return (
@@ -187,7 +191,7 @@ export function VerticalScrollViewport({
               style={!isLoaded || !autoTrim ? { aspectRatio: aspect } : undefined}
               className="relative flex w-full items-center justify-center bg-black/25"
             >
-              {!isLoaded && (
+              {!isLoaded && !isErrored && (
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-ink-subtle">
                   {shouldMount && <Loader2 className="h-5 w-5 animate-spin text-accent/80" />}
                   <span className="text-[11px] font-medium tabular-nums">Page {visiblePos + 1}</span>
@@ -200,24 +204,46 @@ export function VerticalScrollViewport({
                     : api.media.pageUrl(issueId, page.index, targetWidth, 82, autoTrim);
                   if (!src) return null;
                   return (
-                    <img
+                    <ResilientPageImage
                       src={src}
                       alt={`Page ${visiblePos + 1}`}
+                      pageNumberLabel={visiblePos + 1}
                       loading="lazy"
-                      decoding="async"
-                      draggable={false}
-                      onLoad={() => {
-                        setLoadedPages((prev) => {
-                          if (prev.has(page.index)) return prev;
-                          const next = new Set(prev);
-                          next.add(page.index);
-                          return next;
-                        });
-                      }}
                       style={{ filter: filterCss }}
-                      className={`block h-auto w-full transition-opacity duration-200 ${
+                      errorClassName="my-6 w-full max-w-xs"
+                      imgClassName={`block h-auto w-full transition-opacity duration-200 ${
                         isLoaded ? 'opacity-100' : 'opacity-0'
                       }`}
+                      onStatusChange={(nextStatus: PageImageStatus) => {
+                        if (nextStatus === 'loaded') {
+                          setErroredPages((prev) => {
+                            if (!prev.has(page.index)) return prev;
+                            const next = new Set(prev);
+                            next.delete(page.index);
+                            return next;
+                          });
+                          setLoadedPages((prev) => {
+                            if (prev.has(page.index)) return prev;
+                            const next = new Set(prev);
+                            next.add(page.index);
+                            return next;
+                          });
+                        } else if (nextStatus === 'error') {
+                          setErroredPages((prev) => {
+                            if (prev.has(page.index)) return prev;
+                            const next = new Set(prev);
+                            next.add(page.index);
+                            return next;
+                          });
+                        } else if (nextStatus === 'loading') {
+                          setErroredPages((prev) => {
+                            if (!prev.has(page.index)) return prev;
+                            const next = new Set(prev);
+                            next.delete(page.index);
+                            return next;
+                          });
+                        }
+                      }}
                     />
                   );
                 })()}

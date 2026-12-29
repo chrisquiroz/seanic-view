@@ -58,7 +58,7 @@ export function CinematicHero({
       <div aria-hidden="true" className="sv-hero-scrim pointer-events-none absolute inset-0" />
 
       {/* Foreground editorial layout */}
-      <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-end">
+      <div className="sv-panel-enter relative z-10 flex flex-col gap-6 sm:flex-row sm:items-end">
         {poster && <div className="shrink-0 self-center sm:self-end">{poster}</div>}
         <div className="min-w-0 flex-1">{children}</div>
       </div>

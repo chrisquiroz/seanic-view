@@ -95,7 +95,7 @@ export function IssuePickerModal({
       onClick={onClose}
     >
       <div
-        className="sv-panel flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
+        className="sv-panel sv-panel-enter flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-3.5">

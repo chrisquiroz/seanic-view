@@ -136,7 +136,7 @@ export function FolderBrowserModal({ open, onClose, onCreated }: FolderBrowserMo
       aria-modal="true"
       aria-labelledby="folder-browser-title"
     >
-      <div className="sv-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl">
+      <div className="sv-panel sv-panel-enter flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <div>

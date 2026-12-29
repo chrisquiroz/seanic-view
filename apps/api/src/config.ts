@@ -24,6 +24,9 @@ export const customCoversCacheDir = path.join(cacheDir, 'custom-covers');
 export const pagesCacheDir = path.join(cacheDir, 'pages');
 export const tmpCacheDir = path.join(cacheDir, 'tmp');
 export const jwtSecretPath = path.join(dataDir, '.jwt-secret');
+export const serverLogPath = path.join(dataDir, 'server.log');
+export const scanErrorsLogPath = path.join(dataDir, 'scan-errors.log');
+export const scanCurrentLogPath = path.join(dataDir, 'scan-current.log');
 
 export const webDistDir = path.join(repoRoot, 'apps', 'web', 'dist');
 

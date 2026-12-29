@@ -151,7 +151,7 @@ export function EditIssueMetadataModal({
       <form
         onSubmit={(e) => void handleSubmit(e)}
         onClick={(e) => e.stopPropagation()}
-        className="sv-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
+        className="sv-panel sv-panel-enter flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <div className="min-w-0">

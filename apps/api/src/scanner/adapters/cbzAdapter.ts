@@ -16,6 +16,17 @@ import {
   type ExtractedPage,
 } from './types.js';
 
+const HEADER_PROBE_LIMIT_BYTES = 128 * 1024;
+const MAX_PAGE_ENTRY_BYTES = 100 * 1024 * 1024; // 100 MB cap per decompressed image entry
+const MAX_XML_ENTRY_BYTES = 10 * 1024 * 1024; // 10 MB cap for ComicInfo.xml
+
+/**
+ * Tracks the currently active error callback for an open ZipFile so a persistent
+ * `zipfile.on('error')` listener ALWAYS absorbs EventEmitter errors instead of
+ * letting a malformed ZIP crash the Node.js process with an unhandled error event.
+ */
+const activeZipErrorHandlers = new WeakMap<ZipFile, (err: Error) => void>();
+
 function openZip(filePath: string): Promise<ZipFile> {
   return new Promise((resolve, reject) => {
     yauzl.open(filePath, { lazyEntries: true, autoClose: false, decodeStrings: true }, (err, zipfile) => {
@@ -23,103 +34,253 @@ function openZip(filePath: string): Promise<ZipFile> {
         reject(err ?? new Error('Failed to open ZIP archive'));
         return;
       }
+
+      // Permanent error listener prevents unhandled EventEmitter exceptions on corrupt ZIPs
+      zipfile.on('error', (zipErr: Error) => {
+        const handler = activeZipErrorHandlers.get(zipfile);
+        if (handler) {
+          handler(zipErr);
+        }
+      });
+
       resolve(zipfile);
     });
   });
 }
 
-function readZipEntryBuffer(zipfile: ZipFile, entry: Entry): Promise<Buffer> {
+function safeCloseZip(zipfile: ZipFile): void {
+  activeZipErrorHandlers.delete(zipfile);
+  try {
+    zipfile.close();
+  } catch {
+    // Ignore close errors on malformed archives
+  }
+}
+
+function readZipEntryBuffer(zipfile: ZipFile, entry: Entry, maxBytes: number): Promise<Buffer> {
+  if (entry.uncompressedSize > maxBytes) {
+    return Promise.reject(
+      new Error(
+        `ZIP entry "${entry.fileName}" exceeds size limit (${Math.round(entry.uncompressedSize / (1024 * 1024))} MB > ${Math.round(maxBytes / (1024 * 1024))} MB)`
+      )
+    );
+  }
+
   return new Promise((resolve, reject) => {
-    zipfile.openReadStream(entry, (err, stream) => {
-      if (err || !stream) {
-        reject(err ?? new Error(`Failed to open ZIP entry: ${entry.fileName}`));
-        return;
+    let settled = false;
+    let activeStream: NodeJS.ReadableStream & { destroy?: () => void } | null = null;
+
+    const cleanup = () => {
+      if (activeZipErrorHandlers.get(zipfile) === onFail) {
+        activeZipErrorHandlers.delete(zipfile);
       }
-      const chunks: Buffer[] = [];
-      stream.on('data', (chunk: Buffer | string) => {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    };
+
+    const onFail = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      try {
+        activeStream?.destroy?.();
+      } catch {
+        // Ignore stream destroy errors
+      }
+      reject(err instanceof Error ? err : new Error(String(err)));
+    };
+
+    activeZipErrorHandlers.set(zipfile, onFail);
+
+    try {
+      zipfile.openReadStream(entry, (err, stream) => {
+        if (settled) {
+          try {
+            stream?.destroy();
+          } catch {
+            // Ignore
+          }
+          return;
+        }
+        if (err || !stream) {
+          onFail(err ?? new Error(`Failed to open ZIP entry: ${entry.fileName}`));
+          return;
+        }
+
+        activeStream = stream;
+        const chunks: Buffer[] = [];
+        let totalBytes = 0;
+
+        stream.on('data', (chunk: Buffer | string) => {
+          if (settled) return;
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          totalBytes += buf.length;
+          if (totalBytes > maxBytes) {
+            onFail(
+              new Error(
+                `ZIP entry "${entry.fileName}" decompressed beyond size limit (${Math.round(maxBytes / (1024 * 1024))} MB)`
+              )
+            );
+            return;
+          }
+          chunks.push(buf);
+        });
+
+        stream.on('error', onFail);
+
+        stream.on('end', () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve(chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks, totalBytes));
+        });
       });
-      stream.on('error', reject);
-      stream.on('end', () => resolve(Buffer.concat(chunks)));
-    });
+    } catch (syncErr) {
+      onFail(syncErr);
+    }
   });
 }
 
 function collectZipEntries(zipfile: ZipFile): Promise<Entry[]> {
   return new Promise((resolve, reject) => {
     const entries: Entry[] = [];
-    const onEntry = (entry: Entry) => {
-      entries.push(entry);
-      zipfile.readEntry();
-    };
-    const onEnd = () => {
-      cleanup();
-      resolve(entries);
-    };
-    const onError = (err: Error) => {
-      cleanup();
-      reject(err);
-    };
+    let settled = false;
+
     const cleanup = () => {
       zipfile.off('entry', onEntry);
       zipfile.off('end', onEnd);
-      zipfile.off('error', onError);
+      if (activeZipErrorHandlers.get(zipfile) === onError) {
+        activeZipErrorHandlers.delete(zipfile);
+      }
     };
+
+    const onEntry = (entry: Entry) => {
+      if (settled) return;
+      entries.push(entry);
+      try {
+        zipfile.readEntry();
+      } catch (err) {
+        onError(err instanceof Error ? err : new Error(String(err)));
+      }
+    };
+
+    const onEnd = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(entries);
+    };
+
+    const onError = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+
+    activeZipErrorHandlers.set(zipfile, onError);
     zipfile.on('entry', onEntry);
     zipfile.on('end', onEnd);
-    zipfile.on('error', onError);
-    zipfile.readEntry();
+    try {
+      zipfile.readEntry();
+    } catch (err) {
+      onError(err instanceof Error ? err : new Error(String(err)));
+    }
   });
 }
 
-const HEADER_PROBE_LIMIT_BYTES = 128 * 1024;
-
 function probeZipEntryDimensions(zipfile: ZipFile, entry: Entry): Promise<ImageDimensions | null> {
+  if (entry.uncompressedSize > MAX_PAGE_ENTRY_BYTES) {
+    return Promise.resolve(null);
+  }
+
   return new Promise((resolve) => {
-    zipfile.openReadStream(entry, (err, stream) => {
-      if (err || !stream) {
-        resolve(null);
-        return;
+    let settled = false;
+    let activeStream: (NodeJS.ReadableStream & { destroy?: () => void }) | null = null;
+
+    const cleanup = () => {
+      if (activeZipErrorHandlers.get(zipfile) === onZipError) {
+        activeZipErrorHandlers.delete(zipfile);
       }
+    };
 
-      const chunks: Buffer[] = [];
-      let total = 0;
-      let settled = false;
-      let stoppedEarly = false;
+    const finish = (dims: ImageDimensions | null) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(dims);
+    };
 
-      const finish = (dims: ImageDimensions | null) => {
-        if (settled) return;
-        settled = true;
-        resolve(dims);
-      };
+    const onZipError = () => {
+      try {
+        activeStream?.destroy?.();
+      } catch {
+        // Ignore
+      }
+      finish(null);
+    };
 
-      stream.on('data', (chunk: Buffer | string) => {
-        if (settled) return;
-        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-        chunks.push(buf);
-        total += buf.length;
+    activeZipErrorHandlers.set(zipfile, onZipError);
 
-        if (total <= HEADER_PROBE_LIMIT_BYTES) {
-          const combined = chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks, total);
-          const fast = readImageDimensionsFast(combined);
-          if (fast) {
-            stoppedEarly = true;
-            finish(fast);
-            stream.destroy();
+    try {
+      zipfile.openReadStream(entry, (err, stream) => {
+        if (settled) {
+          try {
+            stream?.destroy();
+          } catch {
+            // Ignore
           }
+          return;
         }
-      });
+        if (err || !stream) {
+          finish(null);
+          return;
+        }
 
-      stream.on('error', () => {
-        if (!stoppedEarly) finish(null);
-      });
+        activeStream = stream;
+        const chunks: Buffer[] = [];
+        let total = 0;
 
-      stream.on('end', () => {
-        if (settled) return;
-        const full = chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks, total);
-        void readImageDimensionsWithFallback(full).then(finish, () => finish(null));
+        stream.on('data', (chunk: Buffer | string) => {
+          if (settled) return;
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          total += buf.length;
+          if (total > MAX_PAGE_ENTRY_BYTES) {
+            finish(null);
+            try {
+              stream.destroy();
+            } catch {
+              // Ignore
+            }
+            return;
+          }
+          chunks.push(buf);
+
+          if (total <= HEADER_PROBE_LIMIT_BYTES) {
+            const combined = chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks, total);
+            const fast = readImageDimensionsFast(combined);
+            if (fast) {
+              finish(fast);
+              try {
+                stream.destroy();
+              } catch {
+                // Ignore
+              }
+            }
+          }
+        });
+
+        stream.on('error', () => {
+          finish(null);
+        });
+
+        stream.on('end', () => {
+          if (settled) return;
+          const full = chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks, total);
+          void readImageDimensionsWithFallback(full).then(finish, () => finish(null));
+        });
       });
-    });
+    } catch {
+      finish(null);
+    }
   });
 }
 
@@ -152,8 +313,13 @@ export class CbzAdapter implements ComicContainerAdapter {
       if (preferredXml) {
         const xmlEntry = entryByName.get(preferredXml);
         if (xmlEntry) {
-          const buf = await readZipEntryBuffer(zipfile, xmlEntry);
-          comicInfoXml = buf.toString('utf8');
+          try {
+            const buf = await readZipEntryBuffer(zipfile, xmlEntry, MAX_XML_ENTRY_BYTES);
+            comicInfoXml = buf.toString('utf8');
+          } catch {
+            // Malformed/oversized ComicInfo.xml shouldn't block indexing the comic pages
+            comicInfoXml = null;
+          }
         }
       }
 
@@ -163,7 +329,7 @@ export class CbzAdapter implements ComicContainerAdapter {
         comicInfoXml,
       };
     } finally {
-      zipfile.close();
+      safeCloseZip(zipfile);
     }
   }
 
@@ -180,10 +346,10 @@ export class CbzAdapter implements ComicContainerAdapter {
         throw new Error(`Page entry not found in CBZ: ${page.name}`);
       }
 
-      const buffer = await readZipEntryBuffer(zipfile, match);
+      const buffer = await readZipEntryBuffer(zipfile, match, MAX_PAGE_ENTRY_BYTES);
       return { buffer, isEncodedImage: true };
     } finally {
-      zipfile.close();
+      safeCloseZip(zipfile);
     }
   }
 
@@ -212,7 +378,7 @@ export class CbzAdapter implements ComicContainerAdapter {
         const entry = exactMap.get(page.name) ?? normMap.get(normalizeArchiveEntryName(page.name));
         if (!entry) continue;
         try {
-          const buffer = await readZipEntryBuffer(zipfile, entry);
+          const buffer = await readZipEntryBuffer(zipfile, entry, MAX_PAGE_ENTRY_BYTES);
           out.set(page.index, { buffer, isEncodedImage: true });
         } catch {
           // Leave unreadable page absent so caller can record a per-page warning
@@ -220,7 +386,7 @@ export class CbzAdapter implements ComicContainerAdapter {
       }
       return out;
     } finally {
-      zipfile.close();
+      safeCloseZip(zipfile);
     }
   }
 
@@ -259,7 +425,7 @@ export class CbzAdapter implements ComicContainerAdapter {
       }
       return updated;
     } finally {
-      zipfile.close();
+      safeCloseZip(zipfile);
     }
   }
 }

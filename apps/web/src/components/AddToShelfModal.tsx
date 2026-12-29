@@ -97,7 +97,7 @@ export function AddToShelfModal({ open, title, seriesId, issueId, onClose }: Add
       onClick={onClose}
     >
       <div
-        className="sv-panel w-full max-w-sm overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
+        className="sv-panel sv-panel-enter w-full max-w-sm overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3.5">

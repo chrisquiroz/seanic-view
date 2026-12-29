@@ -44,6 +44,97 @@ export function clampPageQuality(raw: unknown): number {
 export const TRIM_THRESHOLD = 20;
 
 const MAX_INPUT_PIXELS = 268402689 * 2;
+const RENAME_RETRY_DELAYS_MS = [25, 60, 120, 250];
+const RETRYABLE_WIN_RENAME_CODES = new Set(['EBUSY', 'EPERM', 'EACCES']);
+
+function isValidWebpBuffer(buf: Buffer): boolean {
+  return (
+    buf.byteLength >= 12 &&
+    buf[0] === 0x52 && // R
+    buf[1] === 0x49 && // I
+    buf[2] === 0x46 && // F
+    buf[3] === 0x46 && // F
+    buf[8] === 0x57 && // W
+    buf[9] === 0x45 && // E
+    buf[10] === 0x42 && // B
+    buf[11] === 0x50 // P
+  );
+}
+
+async function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Writes a buffer to a unique temp file in the target directory and atomically
+ * renames it into place, retrying transient Windows EBUSY/EPERM/EACCES locks
+ * (e.g., antivirus scans or concurrent readers) so cache files are never truncated.
+ */
+async function writeFileAtomically(targetPath: string, buffer: Buffer): Promise<void> {
+  const tmpPath = `${targetPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(tmpPath, buffer);
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt <= RENAME_RETRY_DELAYS_MS.length; attempt += 1) {
+      try {
+        await fs.rename(tmpPath, targetPath);
+        return;
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException | null)?.code;
+        lastErr = err;
+        if (code && RETRYABLE_WIN_RENAME_CODES.has(code) && attempt < RENAME_RETRY_DELAYS_MS.length) {
+          await delayMs(RENAME_RETRY_DELAYS_MS[attempt]!);
+          continue;
+        }
+        break;
+      }
+    }
+
+    // If a concurrent writer already placed a valid target file, discard our temp cleanly
+    try {
+      const existingStat = await fs.stat(targetPath);
+      if (existingStat.isFile() && existingStat.size >= 12) {
+        await fs.unlink(tmpPath).catch(() => undefined);
+        return;
+      }
+    } catch {
+      // Target does not exist
+    }
+
+    throw lastErr;
+  } catch (err) {
+    await fs.unlink(tmpPath).catch(() => undefined);
+    throw err;
+  }
+}
+
+/**
+ * Fault-isolated per-issue async queue (Safeguard 1).
+ * Serializes cold archive-open extractions per `issueId` so concurrent requests for
+ * different pages of the same `.cbr`/`.cbz`/`.pdf` never spawn competing extractions,
+ * while guaranteeing a single failed page never stalls subsequent requests or leaks map entries.
+ */
+const issueExtractionQueues = new Map<string, Promise<void>>();
+
+async function runSerializedForIssue<T>(issueId: string, fn: () => Promise<T>): Promise<T> {
+  const prev = issueExtractionQueues.get(issueId) ?? Promise.resolve();
+  let releaseCurrent!: () => void;
+  const currentDone = new Promise<void>((resolve) => {
+    releaseCurrent = resolve;
+  });
+  const tail = prev.catch(() => undefined).then(() => currentDone);
+  issueExtractionQueues.set(issueId, tail);
+
+  try {
+    await prev.catch(() => undefined);
+    return await fn();
+  } finally {
+    releaseCurrent();
+    if (issueExtractionQueues.get(issueId) === tail) {
+      issueExtractionQueues.delete(issueId);
+    }
+  }
+}
 
 export function createOrientedSharp(extracted: ExtractedPage): Sharp {
   return extracted.isEncodedImage
@@ -70,17 +161,12 @@ export function buildPageCacheKey(
   return `${issueId}_${Math.trunc(fileMtimeMs)}_p${pageIndex}_w${width}_q${quality}_t${trim ? 1 : 0}.webp`;
 }
 
-export async function renderExtractedToWebp(
-  filePath: string,
-  page: IssuePageMeta,
+export async function encodeExtractedToWebp(
+  extracted: ExtractedPage,
   width: number,
   quality: number,
-  trim = false,
-  knownFormat?: DetectedFormat
-): Promise<{ buffer: Buffer; width: number | null; height: number | null; format: DetectedFormat }> {
-  const format = knownFormat ?? (await detectContainerFormat(filePath));
-  const extracted = await extractPageFromFile(filePath, page, { targetWidth: width }, format);
-
+  trim = false
+): Promise<{ buffer: Buffer; width: number | null; height: number | null }> {
   const encode = async (applyTrim: boolean) => {
     let pipeline = createOrientedSharp(extracted);
     if (applyTrim) {
@@ -113,8 +199,50 @@ export async function renderExtractedToWebp(
     buffer: result.data,
     width: result.info.width > 0 ? result.info.width : null,
     height: result.info.height > 0 ? result.info.height : null,
+  };
+}
+
+export async function renderExtractedToWebp(
+  filePath: string,
+  page: IssuePageMeta,
+  width: number,
+  quality: number,
+  trim = false,
+  knownFormat?: DetectedFormat
+): Promise<{ buffer: Buffer; width: number | null; height: number | null; format: DetectedFormat }> {
+  const format = knownFormat ?? (await detectContainerFormat(filePath));
+  const extracted = await extractPageFromFile(filePath, page, { targetWidth: width }, format);
+  const encoded = await encodeExtractedToWebp(extracted, width, quality, trim);
+  return {
+    ...encoded,
     format,
   };
+}
+
+async function writeCoverAtomically(
+  issueId: string,
+  rendered: { buffer: Buffer; width: number | null; height: number | null; format: DetectedFormat }
+): Promise<{ coverFileName: string; width: number | null; height: number | null; format: DetectedFormat }> {
+  ensureRuntimeDirs();
+  const coverFileName = `${issueId}.webp`;
+  const targetPath = path.join(coversCacheDir, coverFileName);
+  await writeFileAtomically(targetPath, rendered.buffer);
+
+  return {
+    coverFileName,
+    width: rendered.width,
+    height: rendered.height,
+    format: rendered.format,
+  };
+}
+
+export async function saveExtractedCover(
+  issueId: string,
+  extracted: ExtractedPage,
+  format: DetectedFormat
+): Promise<{ coverFileName: string; width: number | null; height: number | null; format: DetectedFormat }> {
+  const encoded = await encodeExtractedToWebp(extracted, COVER_WIDTH, COVER_QUALITY, false);
+  return writeCoverAtomically(issueId, { ...encoded, format });
 }
 
 export async function generateAndSaveCover(
@@ -123,26 +251,10 @@ export async function generateAndSaveCover(
   page: IssuePageMeta,
   knownFormat?: DetectedFormat
 ): Promise<{ coverFileName: string; width: number | null; height: number | null; format: DetectedFormat }> {
-  ensureRuntimeDirs();
-  const coverFileName = `${issueId}.webp`;
-  const targetPath = path.join(coversCacheDir, coverFileName);
-  const tmpPath = `${targetPath}.${crypto.randomUUID()}.tmp`;
-
-  const rendered = await renderExtractedToWebp(filePath, page, COVER_WIDTH, COVER_QUALITY, false, knownFormat);
-  try {
-    await fs.writeFile(tmpPath, rendered.buffer);
-    await fs.rename(tmpPath, targetPath);
-  } catch (err) {
-    await fs.unlink(tmpPath).catch(() => undefined);
-    throw err;
-  }
-
-  return {
-    coverFileName,
-    width: rendered.width,
-    height: rendered.height,
-    format: rendered.format,
-  };
+  const rendered = await runSerializedForIssue(issueId, () =>
+    renderExtractedToWebp(filePath, page, COVER_WIDTH, COVER_QUALITY, false, knownFormat)
+  );
+  return writeCoverAtomically(issueId, rendered);
 }
 
 class PageCacheService {
@@ -175,6 +287,10 @@ class PageCacheService {
       try {
         const stat = await fs.stat(full);
         if (!stat.isFile()) continue;
+        if (stat.size < 12) {
+          await fs.unlink(full).catch(() => undefined);
+          continue;
+        }
         loaded.push({ name, size: stat.size, atimeMs: stat.atimeMs || stat.mtimeMs });
       } catch {
         // Ignore files removed concurrently
@@ -289,32 +405,36 @@ class PageCacheService {
     if (cachedEntry) {
       try {
         const buffer = await fs.readFile(diskPath);
-        this.touch(cacheKey, cachedEntry);
-        return { cacheKey, buffer, hit: true };
+        if (isValidWebpBuffer(buffer)) {
+          this.touch(cacheKey, cachedEntry);
+          return { cacheKey, buffer, hit: true };
+        }
+        // Corrupted/truncated file on disk; remove and fall through to re-render
+        await fs.unlink(diskPath).catch(() => undefined);
       } catch {
         // File was removed externally; purge index and re-render
-        this.entries.delete(cacheKey);
-        this.totalBytes = Math.max(0, this.totalBytes - cachedEntry.size);
       }
+      this.entries.delete(cacheKey);
+      this.totalBytes = Math.max(0, this.totalBytes - cachedEntry.size);
     }
 
+    // Single-flight deduplication for identical page/variant requests
     let pending = this.inFlight.get(cacheKey);
     if (!pending) {
       pending = (async () => {
-        const rendered = await renderExtractedToWebp(
-          params.filePath,
-          params.page,
-          params.width,
-          params.quality,
-          trim
+        const rendered = await runSerializedForIssue(params.issueId, () =>
+          renderExtractedToWebp(
+            params.filePath,
+            params.page,
+            params.width,
+            params.quality,
+            trim
+          )
         );
-        const tmpPath = `${diskPath}.${crypto.randomUUID()}.tmp`;
         try {
-          await fs.writeFile(tmpPath, rendered.buffer);
-          await fs.rename(tmpPath, diskPath);
+          await writeFileAtomically(diskPath, rendered.buffer);
           this.recordWrite(cacheKey, rendered.buffer.byteLength);
         } catch (err) {
-          await fs.unlink(tmpPath).catch(() => undefined);
           console.warn(`[page-cache] Failed to persist ${cacheKey}:`, err);
         }
         return rendered.buffer;

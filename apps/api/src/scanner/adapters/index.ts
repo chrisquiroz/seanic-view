@@ -7,6 +7,7 @@ import { PdfAdapter } from './pdfAdapter.js';
 import type {
   ComicContainerAdapter,
   ContainerInspectResult,
+  ContainerInspectWithCoverResult,
   DetectedFormat,
   ExtractedPage,
   ExtractPageOptions,
@@ -80,6 +81,23 @@ export async function inspectComicFile(filePath: string): Promise<ContainerInspe
   return ADAPTERS[format].inspect(filePath);
 }
 
+/**
+ * Inspects a comic/magazine container and, when the adapter supports single-pass
+ * cover rendering (e.g. PDFs via the isolated MuPDF worker), also returns page 0
+ * in the same open handle so large PDFs are never streamed/opened twice.
+ */
+export async function inspectComicFileWithOptionalCover(
+  filePath: string,
+  coverWidth?: number
+): Promise<ContainerInspectWithCoverResult> {
+  const format = await detectContainerFormat(filePath);
+  const adapter = ADAPTERS[format];
+  if (adapter.inspectWithCover && coverWidth && coverWidth > 0) {
+    return adapter.inspectWithCover(filePath, { targetWidth: coverWidth });
+  }
+  return adapter.inspect(filePath);
+}
+
 export async function extractPageFromFile(
   filePath: string,
   page: IssuePageMeta,
@@ -109,6 +127,7 @@ export async function extractPagesBatchFromFile(
 }
 
 export { getCbrDiagnostics, shutdownCbrWorker } from './cbrAdapter.js';
+export { getPdfDiagnostics, shutdownPdfWorker } from './pdfAdapter.js';
 
 export async function probePageDimensionsForFile(
   filePath: string,

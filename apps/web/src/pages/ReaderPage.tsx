@@ -111,6 +111,12 @@ export function ReaderPage() {
   const shouldAutoRemoveIssueRef = useRef<string | null>(null);
 
   const [currentPage, setCurrentPage] = useState(0);
+  const currentPageRef = useRef(currentPage);
+  currentPageRef.current = currentPage;
+  const [turnState, setTurnState] = useState<{ dir: 'next' | 'prev' | null; token: number }>({
+    dir: null,
+    token: 0,
+  });
   const [panelEnterFrom, setPanelEnterFrom] = useState<'start' | 'end'>('start');
   const [panelStepHint, setPanelStepHint] = useState<string | null>(null);
   const [scrollJump, setScrollJump] = useState<{ pageIndex: number; token: number } | null>(null);
@@ -413,6 +419,7 @@ export function ReaderPage() {
     setFilmstripOpen(false);
     setPanelStepHint(null);
     setPanelEnterFrom('start');
+    setTurnState({ dir: null, token: 0 });
     setScrollJump(null);
     setBookmarks([]);
     visitedPagesRef.current = new Set();
@@ -900,7 +907,8 @@ export function ReaderPage() {
     [issueId, isOfflineBacked, prefs.autoTrim]
   );
 
-  // Safeguard 4: preload next 3 and previous 1 visible pages (skipping hidden credit pages; skipped when offline-backed)
+  // Preload next 3 and previous 1 visible pages after a short 200ms head-start so the
+  // active first page always enters the backend per-issue extraction queue ahead of preloads.
   const targetWidth = useMemo(() => pickFetchWidth(viewport.w), [viewport.w]);
   useEffect(() => {
     if (!issueId || isOfflineBacked || totalVisiblePages <= 1 || prefs.readingMode === 'scroll') return;
@@ -922,15 +930,19 @@ export function ReaderPage() {
       (pos) => pos >= 0 && pos < totalVisiblePages
     );
 
-    const imgs = candidatePositions.map((pos) => {
-      const rawIdx = visiblePages[pos]!.index;
-      const img = new Image();
-      img.decoding = 'async';
-      img.src = api.media.pageUrl(issueId, rawIdx, widthForPreload, quality, prefs.autoTrim);
-      return img;
-    });
+    let imgs: HTMLImageElement[] = [];
+    const timer = setTimeout(() => {
+      imgs = candidatePositions.map((pos) => {
+        const rawIdx = visiblePages[pos]!.index;
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = api.media.pageUrl(issueId, rawIdx, widthForPreload, quality, prefs.autoTrim);
+        return img;
+      });
+    }, 200);
 
     return () => {
+      clearTimeout(timer);
       for (const img of imgs) img.src = '';
     };
   }, [
@@ -958,6 +970,11 @@ export function ReaderPage() {
       }
       setShowEndCard(false);
       setPanelEnterFrom(enterFrom);
+      const prevIdx = currentPageRef.current;
+      setTurnState((prev) => ({
+        dir: target === prevIdx ? null : target > prevIdx ? 'next' : 'prev',
+        token: target === prevIdx ? prev.token : prev.token + 1,
+      }));
       setCurrentPage(target);
       if (prefs.readingMode === 'scroll') {
         setScrollJump({ pageIndex: target, token: Date.now() + Math.random() });
@@ -977,6 +994,7 @@ export function ReaderPage() {
     if (prefs.readingMode === 'fit') {
       if (activeSpreadIndex > 0) {
         const prevSlot = spreads[activeSpreadIndex - 1]!;
+        setTurnState((prev) => ({ dir: 'prev', token: prev.token + 1 }));
         setCurrentPage(prevSlot.pages[0]!.index);
       } else if (manifest?.prevIssueId) {
         flushProgress(true);
@@ -1009,6 +1027,7 @@ export function ReaderPage() {
     if (prefs.readingMode === 'fit') {
       if (activeSpreadIndex < spreads.length - 1) {
         const nextSlot = spreads[activeSpreadIndex + 1]!;
+        setTurnState((prev) => ({ dir: 'next', token: prev.token + 1 }));
         setCurrentPage(nextSlot.pages[0]!.index);
       } else if (totalVisiblePages > 0) {
         flushProgress(false);
@@ -1319,6 +1338,8 @@ export function ReaderPage() {
             targetWidth={targetWidth}
             autoTrim={prefs.autoTrim}
             filterCss={filterCss}
+            turnDirection={turnState.dir}
+            turnToken={turnState.token}
             resolvePageUrl={resolvePageUrl}
             onPrev={goPrevUnit}
             onNext={goNextUnit}

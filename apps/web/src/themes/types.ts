@@ -17,6 +17,7 @@ export interface ThemeDefinition {
   id: ThemeId;
   name: string;
   tagline: string;
+  material: string;
   description: string;
   isLight: boolean;
   themeColor: string;

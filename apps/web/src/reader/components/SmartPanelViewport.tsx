@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { ManifestPage, PanelBox } from '@seanic-view/shared';
 import { api } from '../../lib/api';
+import { ResilientPageImage, type PageImageStatus } from './ResilientPageImage';
 
 export interface SmartPanelHandle {
   stepNext: () => void;
@@ -76,7 +77,7 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
       w: page.width ?? 1000,
       h: page.height ?? 1500,
     });
-    const [imgLoaded, setImgLoaded] = useState(false);
+    const [imgStatus, setImgStatus] = useState<PageImageStatus>('loading');
 
     const key = cacheKey(issueId, page.index, autoTrim);
     const [panels, setPanels] = useState<PanelBox[] | null>(() => panelMemoryCache.get(key) ?? null);
@@ -100,7 +101,7 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
 
     // Reset view cleanly when changing page or trim (non-blocking image render!)
     useEffect(() => {
-      setImgLoaded(false);
+      setImgStatus('loading');
       setImgDims({ w: page.width ?? 1000, h: page.height ?? 1500 });
       setAnimate(false);
       setFullOverride(false);
@@ -369,7 +370,7 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
         style={{ touchAction: 'none', overscrollBehavior: 'none' }}
         className="relative flex h-full w-full cursor-pointer items-center justify-center overflow-hidden select-none"
       >
-        {!imgLoaded && (
+        {imgStatus !== 'loaded' && imgStatus !== 'error' && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <Loader2 className="h-7 w-7 animate-spin text-accent" />
           </div>
@@ -384,31 +385,25 @@ export const SmartPanelViewport = forwardRef<SmartPanelHandle, SmartPanelViewpor
             transition: animate ? 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
             willChange: 'transform',
           }}
-          className="relative shrink-0"
+          className="relative flex shrink-0 items-center justify-center"
         >
-          {pageUrl && (
-            <img
-              key={`${page.index}-${autoTrim ? 1 : 0}`}
-              src={pageUrl}
-              alt={`Page ${page.index + 1}`}
-              draggable={false}
-              decoding="async"
-              onLoad={(e) => {
-                const img = e.currentTarget;
-                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                  setImgDims({ w: img.naturalWidth, h: img.naturalHeight });
-                }
-                setImgLoaded(true);
-              }}
-              style={{ filter: filterCss }}
-              className={`h-full w-full object-contain transition-opacity duration-150 ${
-                imgLoaded ? 'opacity-100' : 'opacity-20'
-              }`}
-            />
-          )}
+          <ResilientPageImage
+            src={pageUrl}
+            alt={`Page ${page.index + 1}`}
+            pageNumberLabel={page.index + 1}
+            style={{ filter: filterCss }}
+            errorClassName="h-full w-full"
+            imgClassName={`h-full w-full object-contain transition-opacity duration-150 ${
+              imgStatus === 'loaded' ? 'opacity-100' : 'opacity-20'
+            }`}
+            onStatusChange={setImgStatus}
+            onLoaded={(w, h) => {
+              setImgDims({ w, h });
+            }}
+          />
 
           {/* Subtle dim mask around non-active panels when zoomed in */}
-          {activeStep.kind === 'panel' && isMultiPanel && (
+          {imgStatus === 'loaded' && activeStep.kind === 'panel' && isMultiPanel && (
             <div
               className="pointer-events-none absolute inset-0"
               style={{

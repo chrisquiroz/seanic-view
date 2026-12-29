@@ -24,6 +24,8 @@ export const mediaRouter = Router();
 
 mediaRouter.use(requireAuth);
 
+const inFlightCovers = new Map<string, Promise<Buffer>>();
+
 mediaRouter.get('/:id/cover', async (req, res) => {
   const id = getParam(req.params.id, 'id');
   const [issueRow] = await db.select().from(issues).where(eq(issues.id, id)).limit(1);
@@ -48,26 +50,36 @@ mediaRouter.get('/:id/cover', async (req, res) => {
     }
   }
 
-  if (!coverBuffer) {
+  if (!coverBuffer || coverBuffer.byteLength < 12) {
     const pages = parsePagesJson(issueRow.pagesJson);
     const firstPage = pages[0];
     if (!firstPage) {
       throw new HttpError(404, 'No cover available for this issue');
     }
 
-    const generated = await generateAndSaveCover(issueRow.id, issueRow.filePath, firstPage);
-    coverFile = path.join(coversCacheDir, generated.coverFileName);
-    coverBuffer = await fs.readFile(coverFile);
+    let pendingCover = inFlightCovers.get(issueRow.id);
+    if (!pendingCover) {
+      pendingCover = (async () => {
+        const generated = await generateAndSaveCover(issueRow.id, issueRow.filePath, firstPage);
+        const generatedPath = path.join(coversCacheDir, generated.coverFileName);
+        const buf = await fs.readFile(generatedPath);
 
-    await db
-      .update(issues)
-      .set({
-        coverPath: generated.coverFileName,
-        coverWidth: generated.width,
-        coverHeight: generated.height,
-        updatedAt: Date.now(),
-      })
-      .where(eq(issues.id, issueRow.id));
+        await db
+          .update(issues)
+          .set({
+            coverPath: generated.coverFileName,
+            coverWidth: generated.width,
+            coverHeight: generated.height,
+            updatedAt: Date.now(),
+          })
+          .where(eq(issues.id, issueRow.id));
+        return buf;
+      })().finally(() => {
+        inFlightCovers.delete(issueRow.id);
+      });
+      inFlightCovers.set(issueRow.id, pendingCover);
+    }
+    coverBuffer = await pendingCover;
   }
 
   res.setHeader('Content-Type', 'image/webp');

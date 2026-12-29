@@ -17,6 +17,9 @@ export const users = sqliteTable('users', {
       'gotham-noir',
       'stark-hud',
       'power-play',
+      'wolverine-adamantium',
+      'invincible-hero',
+      'riverdale-pop',
     ],
   })
     .notNull()

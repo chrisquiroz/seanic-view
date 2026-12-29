@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  ArrowUpDown,
   ChevronDown,
   FolderOpen,
   Heart,
@@ -8,17 +9,22 @@ import {
   LayoutGrid,
   Loader2,
   Pencil,
+  RotateCcw,
   Save,
   Search,
   Settings,
+  SlidersHorizontal,
   Star,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type {
   FranchiseSummaryOption,
   LibraryGridItem,
+  LibraryPublisherOption,
+  LibraryReadStatusFilter,
+  LibrarySortOption,
   LibraryViewMode,
   MediaFilter,
 } from '@seanic-view/shared';
@@ -35,6 +41,55 @@ const MEDIA_PILLS: Array<{ value: MediaFilter; label: string }> = [
   { value: 'MAGAZINE', label: 'Magazines' },
 ];
 
+const SORT_OPTIONS: Array<{ value: LibrarySortOption; label: string }> = [
+  { value: 'title-asc', label: 'Title A–Z' },
+  { value: 'title-desc', label: 'Title Z–A' },
+  { value: 'year-asc', label: 'Year: Oldest First' },
+  { value: 'year-desc', label: 'Year: Newest First' },
+  { value: 'recent', label: 'Recently Added' },
+  { value: 'issues-desc', label: 'Most Issues' },
+];
+
+const STATUS_OPTIONS: Array<{ value: LibraryReadStatusFilter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'unread', label: 'Unread' },
+  { value: 'in-progress', label: 'In Progress' },
+  { value: 'completed', label: 'Completed' },
+];
+
+const DECADE_PRESETS: Array<{ id: string; label: string; from: number | null; to: number | null }> = [
+  { id: '', label: 'Any Year', from: null, to: null },
+  { id: '2020s', label: '2020s', from: 2020, to: 2029 },
+  { id: '2010s', label: '2010s', from: 2010, to: 2019 },
+  { id: '2000s', label: '2000s', from: 2000, to: 2009 },
+  { id: '1990s', label: '1990s', from: 1990, to: 1999 },
+  { id: '1980s', label: '1980s', from: 1980, to: 1989 },
+  { id: '1970s', label: '1970s', from: 1970, to: 1979 },
+  { id: 'classic', label: 'Classic (<1970)', from: 1900, to: 1969 },
+];
+
+function parseValidYearParam(raw: string | null): number | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!/^\d{4}$/.test(trimmed)) return null;
+  const num = Number.parseInt(trimmed, 10);
+  return num >= 1900 && num <= 2100 ? num : null;
+}
+
+function parseSortParam(raw: string | null): LibrarySortOption {
+  const lowered = (raw ?? '').trim().toLowerCase();
+  const match = SORT_OPTIONS.find((opt) => opt.value === lowered);
+  return match ? match.value : 'title-asc';
+}
+
+function parseStatusParam(raw: string | null): LibraryReadStatusFilter {
+  const lowered = (raw ?? '').trim().toLowerCase();
+  if (lowered === 'unread' || lowered === 'in-progress' || lowered === 'completed') {
+    return lowered;
+  }
+  return 'all';
+}
+
 export function LibraryPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
@@ -43,18 +98,61 @@ export function LibraryPage() {
   const rawMedia = (searchParams.get('media') ?? 'ALL').toUpperCase();
   const mediaType: MediaFilter =
     rawMedia === 'COMIC' || rawMedia === 'STRIP' || rawMedia === 'MAGAZINE' ? rawMedia : 'ALL';
-  const viewMode: LibraryViewMode = searchParams.get('view') === 'franchise' ? 'franchise' : 'series';
+  // Default Library grouping is Franchise unless the user explicitly chooses `?view=series`
+  const preferredView: LibraryViewMode =
+    searchParams.get('view') === 'series' ? 'series' : 'franchise';
   const activeFranchise = searchParams.get('franchise');
+  const activePublisher = searchParams.get('publisher') ?? '';
+  const activeYearFrom = parseValidYearParam(searchParams.get('yearFrom'));
+  const activeYearTo = parseValidYearParam(searchParams.get('yearTo'));
+  const activeStatus = parseStatusParam(searchParams.get('status'));
+  const activeSort = parseSortParam(searchParams.get('sort'));
 
   const urlQuery = searchParams.get('q') ?? '';
   const [searchInput, setSearchInput] = useState(urlQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(urlQuery);
 
+  // Debounced manual 4-digit year inputs (prevents mid-keystroke empty flashes)
+  const [yearFromInput, setYearFromInput] = useState(activeYearFrom ? String(activeYearFrom) : '');
+  const [yearToInput, setYearToInput] = useState(activeYearTo ? String(activeYearTo) : '');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
   const [items, setItems] = useState<LibraryGridItem[]>([]);
   const [franchises, setFranchises] = useState<FranchiseSummaryOption[]>([]);
+  const [publishers, setPublishers] = useState<LibraryPublisherOption[]>([]);
+  const [yearBounds, setYearBounds] = useState<{ min: number | null; max: number | null }>({
+    min: null,
+    max: null,
+  });
+  const [filtersLoadedKey, setFiltersLoadedKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+
+  const isSearching = debouncedQuery.length > 0;
+  const hasInnerFilters =
+    Boolean(activePublisher) ||
+    activeYearFrom !== null ||
+    activeYearTo !== null ||
+    activeStatus !== 'all' ||
+    isSearching;
+  const hasNarrowingFilters = Boolean(activeFranchise) || hasInnerFilters;
+  const secondaryFilterCount =
+    (activePublisher ? 1 : 0) +
+    (activeYearFrom !== null || activeYearTo !== null ? 1 : 0) +
+    (activeStatus !== 'all' ? 1 : 0);
+
+  const currentFiltersKey = `${mediaType}::${(activeFranchise ?? '').trim().toLowerCase()}`;
+  const filtersReady = filtersLoadedKey === currentFiltersKey;
+  const hasFranchises = franchises.length > 0;
+
+  // Query in Series mode whenever explicitly toggled or any narrowing filter/search is active.
+  // When 0 franchises exist, the API's franchise mode already returns standalone series cleanly
+  // (avoiding a double fetch) while `displayViewMode` reflects Series in the UI.
+  const requestedView: LibraryViewMode =
+    preferredView === 'series' || hasNarrowingFilters ? 'series' : 'franchise';
+  const displayViewMode: LibraryViewMode =
+    requestedView === 'series' || (filtersReady && !hasFranchises) ? 'series' : 'franchise';
 
   const [coverModalTarget, setCoverModalTarget] = useState<{
     name: string;
@@ -65,11 +163,21 @@ export function LibraryPage() {
   const [franchiseDescDraft, setFranchiseDescDraft] = useState('');
   const [savingFranchiseDesc, setSavingFranchiseDesc] = useState(false);
 
+  // Sync URL → local inputs on browser Back/Forward
   useEffect(() => {
     setSearchInput(urlQuery);
     setDebouncedQuery(urlQuery.trim());
   }, [urlQuery]);
 
+  useEffect(() => {
+    setYearFromInput(activeYearFrom ? String(activeYearFrom) : '');
+  }, [activeYearFrom]);
+
+  useEffect(() => {
+    setYearToInput(activeYearTo ? String(activeYearTo) : '');
+  }, [activeYearTo]);
+
+  // Debounced search query sync
   useEffect(() => {
     const timer = setTimeout(() => {
       const next = searchInput.trim();
@@ -84,19 +192,55 @@ export function LibraryPage() {
     return () => clearTimeout(timer);
   }, [searchInput, searchParams, setSearchParams]);
 
-  const loadFranchises = useCallback(async () => {
-    try {
-      const res = await api.library.listFranchises(mediaType);
-      setFranchises(res.franchises);
-    } catch {
-      // Non-blocking
-    }
-  }, [mediaType]);
-
+  // Debounced 4-digit year range sync (only dispatches empty or valid 1900–2100 years)
   useEffect(() => {
-    void loadFranchises();
-  }, [loadFranchises, refreshTick]);
+    const timer = setTimeout(() => {
+      const fromTrim = yearFromInput.trim();
+      const toTrim = yearToInput.trim();
+      const fromValid = fromTrim === '' ? null : parseValidYearParam(fromTrim);
+      const toValid = toTrim === '' ? null : parseValidYearParam(toTrim);
 
+      // Don't fire while user is mid-keystroke typing an incomplete year (e.g. "199")
+      const fromIncomplete = fromTrim !== '' && fromValid === null;
+      const toIncomplete = toTrim !== '' && toValid === null;
+      if (fromIncomplete || toIncomplete) return;
+
+      const curFrom = parseValidYearParam(searchParams.get('yearFrom'));
+      const curTo = parseValidYearParam(searchParams.get('yearTo'));
+      if (fromValid !== curFrom || toValid !== curTo) {
+        const updated = new URLSearchParams(searchParams);
+        if (fromValid !== null) updated.set('yearFrom', String(fromValid));
+        else updated.delete('yearFrom');
+        if (toValid !== null) updated.set('yearTo', String(toValid));
+        else updated.delete('yearTo');
+        setSearchParams(updated, { replace: true });
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [yearFromInput, yearToInput, searchParams, setSearchParams]);
+
+  // Load distinct filters (franchises, plus franchise-scoped publishers & year range)
+  useEffect(() => {
+    let active = true;
+    const key = `${mediaType}::${(activeFranchise ?? '').trim().toLowerCase()}`;
+    api.library
+      .getFilters(mediaType, activeFranchise)
+      .then((res) => {
+        if (!active) return;
+        setFranchises(res.franchises);
+        setPublishers(res.publishers);
+        setYearBounds({ min: res.minYear, max: res.maxYear });
+        setFiltersLoadedKey(key);
+      })
+      .catch(() => {
+        // Non-blocking
+      });
+    return () => {
+      active = false;
+    };
+  }, [mediaType, activeFranchise, refreshTick]);
+
+  // Load Library grid items
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -105,9 +249,14 @@ export function LibraryPage() {
     api.library
       .list({
         mediaType,
-        view: activeFranchise ? 'series' : viewMode,
+        view: requestedView,
         q: debouncedQuery || undefined,
         franchise: activeFranchise,
+        publisher: activePublisher || undefined,
+        yearFrom: activeYearFrom,
+        yearTo: activeYearTo,
+        status: activeStatus,
+        sort: activeSort,
       })
       .then((res) => {
         if (active) setItems(res.items);
@@ -122,7 +271,18 @@ export function LibraryPage() {
     return () => {
       active = false;
     };
-  }, [mediaType, viewMode, debouncedQuery, activeFranchise, refreshTick]);
+  }, [
+    mediaType,
+    requestedView,
+    debouncedQuery,
+    activeFranchise,
+    activePublisher,
+    activeYearFrom,
+    activeYearTo,
+    activeStatus,
+    activeSort,
+    refreshTick,
+  ]);
 
   const activeFranchiseInfo = useMemo(() => {
     if (!activeFranchise) return null;
@@ -144,6 +304,47 @@ export function LibraryPage() {
     setSearchParams(next, { replace: false });
   };
 
+  /**
+   * Inside an active Franchise: resets ONLY inner sort & filters while strictly
+   * preserving `?franchise=<name>` (separate from the "All Franchises" back button).
+   */
+  const clearFranchiseInnerFilters = () => {
+    setSearchInput('');
+    setDebouncedQuery('');
+    setYearFromInput('');
+    setYearToInput('');
+    const next = new URLSearchParams();
+    if (activeFranchise) next.set('franchise', activeFranchise);
+    if (mediaType !== 'ALL') next.set('media', mediaType);
+    if (searchParams.get('view') === 'series') next.set('view', 'series');
+    setSearchParams(next, { replace: false });
+  };
+
+  /**
+   * Top-level Library reset (clears all filters, keeping explicit `?view=series` & sort).
+   */
+  const clearAllTopLevelFilters = () => {
+    setSearchInput('');
+    setDebouncedQuery('');
+    setYearFromInput('');
+    setYearToInput('');
+    const next = new URLSearchParams();
+    if (searchParams.get('view') === 'series') next.set('view', 'series');
+    if (activeSort !== 'title-asc') next.set('sort', activeSort);
+    setSearchParams(next, { replace: false });
+  };
+
+  const exitActiveFranchise = () => {
+    setYearFromInput('');
+    setYearToInput('');
+    updateParams({
+      franchise: null,
+      publisher: null,
+      yearFrom: null,
+      yearTo: null,
+    });
+  };
+
   const handleSaveFranchiseDescription = async () => {
     if (!activeFranchise) return;
     const targetName = activeFranchiseInfo?.name ?? activeFranchise;
@@ -162,267 +363,779 @@ export function LibraryPage() {
     }
   };
 
-  const hasFilters = mediaType !== 'ALL' || debouncedQuery.length > 0 || Boolean(activeFranchise);
+  const matchedDecadeId = useMemo(() => {
+    if (activeYearFrom === null && activeYearTo === null) return '';
+    const found = DECADE_PRESETS.find((p) => p.from === activeYearFrom && p.to === activeYearTo);
+    return found ? found.id : 'custom';
+  }, [activeYearFrom, activeYearTo]);
+
+  // Scope decade presets cleanly to the available year range (especially helpful inside a Franchise)
+  const scopedDecadePresets = useMemo(() => {
+    if (yearBounds.min === null || yearBounds.max === null) return DECADE_PRESETS;
+    return DECADE_PRESETS.filter((preset) => {
+      if (!preset.id) return true; // Always include "Any Year"
+      if (preset.id === matchedDecadeId) return true;
+      const pFrom = preset.from ?? 1800;
+      const pTo = preset.to ?? 2150;
+      return pTo >= yearBounds.min! && pFrom <= yearBounds.max!;
+    });
+  }, [yearBounds.min, yearBounds.max, matchedDecadeId]);
+
+  const activeChips = useMemo(() => {
+    const chips: Array<{ id: string; label: string; onRemove: () => void }> = [];
+    if (activePublisher) {
+      chips.push({
+        id: 'publisher',
+        label: `Publisher: ${activePublisher}`,
+        onRemove: () => updateParams({ publisher: null }),
+      });
+    }
+    if (activeYearFrom !== null || activeYearTo !== null) {
+      const yearLabel =
+        activeYearFrom !== null && activeYearTo !== null
+          ? activeYearFrom === activeYearTo
+            ? `Year: ${activeYearFrom}`
+            : `Years: ${activeYearFrom}–${activeYearTo}`
+          : activeYearFrom !== null
+            ? `From: ${activeYearFrom}`
+            : `Up to: ${activeYearTo}`;
+      chips.push({
+        id: 'years',
+        label: yearLabel,
+        onRemove: () => {
+          setYearFromInput('');
+          setYearToInput('');
+          updateParams({ yearFrom: null, yearTo: null });
+        },
+      });
+    }
+    if (activeStatus !== 'all') {
+      const statusLabel = STATUS_OPTIONS.find((s) => s.value === activeStatus)?.label ?? activeStatus;
+      chips.push({
+        id: 'status',
+        label: `Status: ${statusLabel}`,
+        onRemove: () => updateParams({ status: null }),
+      });
+    }
+    if (debouncedQuery) {
+      chips.push({
+        id: 'q',
+        label: `Search: "${debouncedQuery}"`,
+        onRemove: () => {
+          setSearchInput('');
+          setDebouncedQuery('');
+          updateParams({ q: null });
+        },
+      });
+    }
+    return chips;
+  }, [activePublisher, activeYearFrom, activeYearTo, activeStatus, debouncedQuery]);
+
+  const hasClearableFranchiseControls = hasInnerFilters || activeSort !== 'title-asc';
+  const showFranchisePublisherDropdown = publishers.length > 1 || Boolean(activePublisher);
+  const showFranchiseYearControls =
+    yearBounds.min !== null || activeYearFrom !== null || activeYearTo !== null;
+  const hasAnyResettableFilter = activeFranchise
+    ? hasInnerFilters
+    : mediaType !== 'ALL' || activeChips.length > 0;
   const selectedDropdownValue = activeFranchiseInfo?.name ?? activeFranchise ?? '';
 
   return (
-    <div className="space-y-6">
-      {/* Cinematic Franchise Banner when viewing a Franchise */}
-      {activeFranchise && (
-        <CinematicHero
-          className="-mt-6"
-          backdropSrc={activeFranchiseInfo?.customCoverUrl ?? null}
-          backdropIssueId={activeFranchiseInfo?.coverIssueId ?? null}
-          poster={
-            <div className="sv-poster w-28 overflow-hidden rounded-md bg-card-elevated ring-1 ring-white/10 sm:w-32">
-              <div className="aspect-[2/3]">
-                <CoverImage
-                  issueId={activeFranchiseInfo?.coverIssueId ?? null}
-                  src={activeFranchiseInfo?.customCoverUrl ?? null}
-                  alt={activeFranchiseInfo?.name ?? activeFranchise}
-                />
-              </div>
-            </div>
-          }
-        >
-          <div className="space-y-2.5">
-            <button
-              type="button"
-              onClick={() => updateParams({ franchise: null })}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              All Franchises
-            </button>
-
-            <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-              {activeFranchiseInfo?.name ?? activeFranchise}
-            </h1>
-
-            <p className="text-xs font-medium tabular-nums text-ink-muted">
-              Franchise
-              {activeFranchiseInfo
-                ? ` · ${activeFranchiseInfo.seriesCount} series · ${activeFranchiseInfo.issueCount} ${
-                    activeFranchiseInfo.issueCount === 1 ? 'issue' : 'issues'
-                  }`
-                : ` · ${items.length} series`}
-            </p>
-
-            {editingFranchiseDesc ? (
-              <div className="max-w-2xl space-y-2 pt-1">
-                <textarea
-                  rows={3}
-                  value={franchiseDescDraft}
-                  onChange={(e) => setFranchiseDescDraft(e.target.value)}
-                  placeholder="Franchise synopsis or reading notes…"
-                  className="w-full rounded-md border border-line bg-obsidian/90 px-3 py-2 text-xs leading-relaxed text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none"
-                />
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={savingFranchiseDesc}
-                    onClick={() => void handleSaveFranchiseDescription()}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-50"
-                  >
-                    {savingFranchiseDesc ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Save className="h-3.5 w-3.5" />
-                    )}
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingFranchiseDesc}
-                    onClick={() => {
-                      setEditingFranchiseDesc(false);
-                      setFranchiseDescDraft(activeFranchiseInfo?.description ?? '');
-                    }}
-                    className="rounded-md border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
-                  >
-                    Cancel
-                  </button>
+    <div className="space-y-5">
+      {/* ====================================================================
+       * ACTIVE FRANCHISE VIEW: Cinematic Hero + Dedicated Sort & Filter Bar
+       * ==================================================================== */}
+      {activeFranchise ? (
+        <>
+          <CinematicHero
+            className="-mt-6"
+            backdropSrc={activeFranchiseInfo?.customCoverUrl ?? null}
+            backdropIssueId={activeFranchiseInfo?.coverIssueId ?? null}
+            poster={
+              <div className="sv-poster w-28 overflow-hidden rounded-md bg-card-elevated ring-1 ring-white/10 sm:w-32">
+                <div className="aspect-[2/3]">
+                  <CoverImage
+                    issueId={activeFranchiseInfo?.coverIssueId ?? null}
+                    src={activeFranchiseInfo?.customCoverUrl ?? null}
+                    alt={activeFranchiseInfo?.name ?? activeFranchise}
+                  />
                 </div>
               </div>
-            ) : activeFranchiseInfo?.description ? (
-              <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-ink-muted">
-                {activeFranchiseInfo.description}
-              </p>
-            ) : null}
-
-            {isAdmin && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCoverModalTarget({
-                      name: activeFranchiseInfo?.name ?? activeFranchise,
-                      customCoverUrl: activeFranchiseInfo?.customCoverUrl ?? null,
-                      coverIssueId: activeFranchiseInfo?.coverIssueId ?? null,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/85 px-3 py-1.5 text-xs font-medium text-ink backdrop-blur-xs transition-colors hover:border-line-strong hover:bg-card-hover"
-                >
-                  <ImagePlus className="h-3.5 w-3.5" />
-                  Change Cover
-                </button>
-                {!editingFranchiseDesc && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFranchiseDescDraft(activeFranchiseInfo?.description ?? '');
-                      setEditingFranchiseDesc(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/85 px-3 py-1.5 text-xs font-medium text-ink backdrop-blur-xs transition-colors hover:border-line-strong hover:bg-card-hover"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    {activeFranchiseInfo?.description ? 'Edit Description' : 'Add Description'}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </CinematicHero>
-      )}
-
-      {/* Header + Unified Search & Franchise Filter Stack */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        {!activeFranchise ? (
-          <div className="flex items-baseline gap-2.5">
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-[26px]">
-              Library
-            </h1>
-            {!loading && (
-              <span className="text-xs tabular-nums text-ink-subtle">
-                {items.length} {items.length === 1 ? 'title' : 'titles'}
-              </span>
-            )}
-          </div>
-        ) : (
-          <div className="flex items-baseline gap-2">
-            <h2 className="font-display text-base font-semibold text-ink">Series</h2>
-            {!loading && (
-              <span className="text-xs tabular-nums text-ink-subtle">{items.length}</span>
-            )}
-          </div>
-        )}
-
-        {/* Unified Search Input + Franchise Dropdown directly underneath (Safeguard 4) */}
-        <div className="flex w-full flex-col gap-2 lg:w-80">
-          <div className="relative w-full">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search title, creator, character, arc…"
-              aria-label="Search library"
-              className="h-9 w-full rounded-md border border-line bg-card pr-8 pl-9 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-            />
-            {searchInput && (
+            }
+          >
+            <div className="space-y-2.5">
               <button
                 type="button"
-                onClick={() => setSearchInput('')}
-                aria-label="Clear search"
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1 text-ink-subtle hover:text-ink"
+                onClick={exitActiveFranchise}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
               >
-                <X className="h-3.5 w-3.5" />
+                <ArrowLeft className="h-3.5 w-3.5" />
+                All Franchises
               </button>
-            )}
-          </div>
 
-          {franchises.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <div className="relative flex-1">
-                <Layers className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
-                <select
-                  aria-label="Filter by franchise"
-                  value={selectedDropdownValue}
-                  onChange={(e) => updateParams({ franchise: e.target.value || null })}
-                  className="h-9 w-full appearance-none rounded-md border border-line bg-card pr-8 pl-9 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-                >
-                  <option value="">All Franchises ({franchises.length})</option>
-                  {activeFranchise && !activeFranchiseInfo && (
-                    <option value={activeFranchise}>{activeFranchise}</option>
+              <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+                {activeFranchiseInfo?.name ?? activeFranchise}
+              </h1>
+
+              <p className="text-xs font-medium tabular-nums text-ink-muted">
+                Franchise
+                {activeFranchiseInfo
+                  ? ` · ${activeFranchiseInfo.seriesCount} series · ${activeFranchiseInfo.issueCount} ${
+                      activeFranchiseInfo.issueCount === 1 ? 'issue' : 'issues'
+                    }`
+                  : ` · ${items.length} series`}
+                {yearBounds.min !== null && yearBounds.max !== null
+                  ? yearBounds.min === yearBounds.max
+                    ? ` · ${yearBounds.min}`
+                    : ` · ${yearBounds.min}–${yearBounds.max}`
+                  : ''}
+              </p>
+
+              {editingFranchiseDesc ? (
+                <div className="max-w-2xl space-y-2 pt-1">
+                  <textarea
+                    rows={3}
+                    value={franchiseDescDraft}
+                    onChange={(e) => setFranchiseDescDraft(e.target.value)}
+                    placeholder="Franchise synopsis or reading notes…"
+                    className="w-full rounded-md border border-line bg-obsidian/90 px-3 py-2 text-xs leading-relaxed text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none"
+                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingFranchiseDesc}
+                      onClick={() => void handleSaveFranchiseDescription()}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover disabled:opacity-50"
+                    >
+                      {savingFranchiseDesc ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Save className="h-3.5 w-3.5" />
+                      )}
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingFranchiseDesc}
+                      onClick={() => {
+                        setEditingFranchiseDesc(false);
+                        setFranchiseDescDraft(activeFranchiseInfo?.description ?? '');
+                      }}
+                      className="rounded-md border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : activeFranchiseInfo?.description ? (
+                <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-ink-muted">
+                  {activeFranchiseInfo.description}
+                </p>
+              ) : null}
+
+              {isAdmin && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCoverModalTarget({
+                        name: activeFranchiseInfo?.name ?? activeFranchise,
+                        customCoverUrl: activeFranchiseInfo?.customCoverUrl ?? null,
+                        coverIssueId: activeFranchiseInfo?.coverIssueId ?? null,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/85 px-3 py-1.5 text-xs font-medium text-ink backdrop-blur-xs transition-colors hover:border-line-strong hover:bg-card-hover"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    Change Cover
+                  </button>
+                  {!editingFranchiseDesc && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFranchiseDescDraft(activeFranchiseInfo?.description ?? '');
+                        setEditingFranchiseDesc(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card/85 px-3 py-1.5 text-xs font-medium text-ink backdrop-blur-xs transition-colors hover:border-line-strong hover:bg-card-hover"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      {activeFranchiseInfo?.description ? 'Edit Description' : 'Add Description'}
+                    </button>
                   )}
-                  {franchises.map((f) => (
-                    <option key={f.franchiseKey} value={f.name}>
-                      {f.name} ({f.seriesCount})
+                </div>
+              )}
+            </div>
+          </CinematicHero>
+
+          {/* Compact Editorial Franchise Sort & Filter Toolbar (Directly Under Hero Banner) */}
+          <div className="space-y-2.5 border-b border-line pb-3.5">
+            {/* Row 1: Live Count + Search/Switcher + Sort + Mobile Filters Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-baseline gap-2.5">
+                <h2 className="font-display text-base font-semibold text-ink">Series</h2>
+                {!loading && (
+                  <span className="text-xs font-medium tabular-nums text-ink-subtle">
+                    {hasInnerFilters && activeFranchiseInfo
+                      ? `${items.length} of ${activeFranchiseInfo.seriesCount} series`
+                      : `${items.length} ${items.length === 1 ? 'series' : 'series'}`}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Inline Search within this Franchise */}
+                <div className="relative w-44 sm:w-56">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
+                  <input
+                    type="search"
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder={`Search ${activeFranchiseInfo?.name ?? activeFranchise}…`}
+                    aria-label="Search within franchise"
+                    className="h-8 w-full rounded-md border border-line bg-card pr-7 pl-8 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                  />
+                  {searchInput && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchInput('')}
+                      aria-label="Clear franchise search"
+                      className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-sm p-0.5 text-ink-subtle hover:text-ink"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Mobile Filters Collapse Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((v) => !v)}
+                  aria-expanded={mobileFiltersOpen}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors md:hidden ${
+                    mobileFiltersOpen || secondaryFilterCount > 0
+                      ? 'border-accent/50 bg-accent-soft/60 text-accent-text'
+                      : 'border-line bg-card text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Filters
+                  {secondaryFilterCount > 0 && (
+                    <span className="rounded-sm bg-accent px-1.5 py-0.2 text-[10px] font-semibold tabular-nums text-accent-fg">
+                      {secondaryFilterCount}
+                    </span>
+                  )}
+                </button>
+
+                {/* Sort Dropdown */}
+                <div className="relative">
+                  <ArrowUpDown className="pointer-events-none absolute top-1/2 left-2.5 h-3 w-3 -translate-y-1/2 text-ink-subtle" />
+                  <select
+                    aria-label="Sort franchise series"
+                    value={activeSort}
+                    onChange={(e) => {
+                      const val = e.target.value as LibrarySortOption;
+                      updateParams({ sort: val === 'title-asc' ? null : val });
+                    }}
+                    className="h-8 appearance-none rounded-md border border-line bg-card pr-7 pl-7 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                  >
+                    {SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-subtle" />
+                </div>
+              </div>
+            </div>
+
+            {/* Row 2: Franchise-Scoped Filter Controls (Desktop inline / Mobile collapsible) */}
+            <div
+              className={`${
+                mobileFiltersOpen ? 'flex' : 'hidden md:flex'
+              } flex-wrap items-center gap-2 pt-0.5`}
+            >
+              {/* Status Filter */}
+              <div className="relative min-w-[122px] flex-1 sm:flex-none">
+                <select
+                  aria-label="Filter franchise by reading status"
+                  value={activeStatus}
+                  onChange={(e) => {
+                    const val = e.target.value as LibraryReadStatusFilter;
+                    updateParams({ status: val === 'all' ? null : val });
+                  }}
+                  className="h-8 w-full appearance-none rounded-md border border-line bg-card pr-7 pl-2.5 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                >
+                  {STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.value === 'all' ? 'Status: All' : opt.label}
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-subtle" />
               </div>
-              {activeFranchise && (
+
+              {/* Year / Decade Filter (scoped to franchise's year range) */}
+              {showFranchiseYearControls && (
+                <>
+                  <div className="relative min-w-[122px] flex-1 sm:flex-none">
+                    <select
+                      aria-label="Filter franchise by decade"
+                      value={matchedDecadeId}
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        const preset = DECADE_PRESETS.find((p) => p.id === id);
+                        if (!preset) return;
+                        setYearFromInput(preset.from ? String(preset.from) : '');
+                        setYearToInput(preset.to ? String(preset.to) : '');
+                        updateParams({
+                          yearFrom: preset.from ? String(preset.from) : null,
+                          yearTo: preset.to ? String(preset.to) : null,
+                        });
+                      }}
+                      className="h-8 w-full appearance-none rounded-md border border-line bg-card pr-7 pl-2.5 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                    >
+                      {scopedDecadePresets.map((p) => (
+                        <option key={p.id || 'any'} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                      {matchedDecadeId === 'custom' && <option value="custom">Custom Range</option>}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-subtle" />
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={yearFromInput}
+                      onChange={(e) => setYearFromInput(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+                      placeholder={yearBounds.min ? String(yearBounds.min) : 'From'}
+                      aria-label="Franchise from year"
+                      className="h-8 w-[64px] rounded-md border border-line bg-card px-2 text-center text-xs tabular-nums text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                    />
+                    <span className="text-xs text-ink-subtle">–</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={yearToInput}
+                      onChange={(e) => setYearToInput(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+                      placeholder={yearBounds.max ? String(yearBounds.max) : 'To'}
+                      aria-label="Franchise to year"
+                      className="h-8 w-[64px] rounded-md border border-line bg-card px-2 text-center text-xs tabular-nums text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                    />
+                  </div>
+                </>
+              )}
+
+              {/* Publisher Dropdown (shown cleanly when franchise spans > 1 publisher/imprint) */}
+              {showFranchisePublisherDropdown && (
+                <div className="relative min-w-[155px] flex-1 sm:flex-none">
+                  <select
+                    aria-label="Filter franchise by publisher"
+                    value={activePublisher}
+                    onChange={(e) => updateParams({ publisher: e.target.value || null })}
+                    className="h-8 w-full appearance-none rounded-md border border-line bg-card pr-7 pl-2.5 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                  >
+                    <option value="">All Publishers ({publishers.length})</option>
+                    {activePublisher &&
+                      !publishers.some((p) => p.name.toLowerCase() === activePublisher.toLowerCase()) && (
+                        <option value={activePublisher}>{activePublisher}</option>
+                      )}
+                    {publishers.map((p) => (
+                      <option key={p.name.toLowerCase()} value={p.name}>
+                        {p.name} ({p.count})
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-subtle" />
+                </div>
+              )}
+
+              {/* Quick Franchise Switcher Dropdown */}
+              {franchises.length > 1 && (
+                <div className="relative min-w-[155px] flex-1 sm:ml-auto sm:flex-none">
+                  <Layers className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
+                  <select
+                    aria-label="Switch franchise"
+                    value={selectedDropdownValue}
+                    onChange={(e) => {
+                      const nextFranchise = e.target.value || null;
+                      setYearFromInput('');
+                      setYearToInput('');
+                      updateParams({
+                        franchise: nextFranchise,
+                        publisher: null,
+                        yearFrom: null,
+                        yearTo: null,
+                      });
+                    }}
+                    className="h-8 w-full appearance-none rounded-md border border-line bg-card pr-7 pl-8 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                  >
+                    <option value="">All Franchises ({franchises.length})</option>
+                    {!activeFranchiseInfo && (
+                      <option value={activeFranchise}>{activeFranchise}</option>
+                    )}
+                    {franchises.map((f) => (
+                      <option key={f.franchiseKey} value={f.name}>
+                        {f.name} ({f.seriesCount})
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-subtle" />
+                </div>
+              )}
+
+              {/* Clear Filters (resets inner sort/filters ONLY — stays inside active franchise) */}
+              {hasClearableFranchiseControls && (
                 <button
                   type="button"
-                  onClick={() => updateParams({ franchise: null })}
-                  title="Clear franchise filter"
-                  aria-label="Clear franchise filter"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-card text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
+                  onClick={clearFranchiseInnerFilters}
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-line bg-card px-2.5 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-3 w-3" />
+                  Clear Filters
                 </button>
               )}
             </div>
-          )}
-        </div>
-      </div>
 
-      {/* Hairline Media Type Tabs & Grouping Switch */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by media type">
-          {MEDIA_PILLS.map((pill) => {
-            const active = mediaType === pill.value;
-            return (
-              <button
-                key={pill.value}
-                type="button"
-                onClick={() => updateParams({ media: pill.value === 'ALL' ? null : pill.value })}
-                className={[
-                  'rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
-                  active
-                    ? 'bg-accent text-accent-fg'
-                    : 'text-ink-muted hover:bg-card-hover hover:text-ink',
-                ].join(' ')}
-              >
-                {pill.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {!activeFranchise && (
-          <div
-            className="inline-flex rounded-md border border-line bg-card p-0.5"
-            role="group"
-            aria-label="Browse grouping"
-          >
-            <button
-              type="button"
-              onClick={() => updateParams({ view: null })}
-              className={[
-                'inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors',
-                viewMode === 'series' ? 'bg-card-hover text-ink' : 'text-ink-muted hover:text-ink',
-              ].join(' ')}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              Series
-            </button>
-            <button
-              type="button"
-              onClick={() => updateParams({ view: 'franchise' })}
-              className={[
-                'inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors',
-                viewMode === 'franchise' ? 'bg-card-hover text-ink' : 'text-ink-muted hover:text-ink',
-              ].join(' ')}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              Franchises
-            </button>
+            {/* Active Inner Filter Chips inside Franchise */}
+            {activeChips.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {activeChips.map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={chip.onRemove}
+                    className="inline-flex items-center gap-1 rounded-sm border border-accent/35 bg-accent-soft/60 px-2 py-0.5 text-[11px] font-medium text-accent-text transition-colors hover:bg-accent-soft"
+                  >
+                    <span>{chip.label}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      ) : (
+        /* ====================================================================
+         * TOP-LEVEL LIBRARY VIEW: Header, Search/Franchise Dropdown & Filters
+         * ==================================================================== */
+        <>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex items-baseline gap-2.5">
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-[26px]">
+                Library
+              </h1>
+              {!loading && (
+                <span className="text-xs tabular-nums text-ink-subtle">
+                  {items.length}{' '}
+                  {displayViewMode === 'franchise' &&
+                  items.length > 0 &&
+                  items.every((item) => item.kind === 'franchise')
+                    ? items.length === 1
+                      ? 'franchise'
+                      : 'franchises'
+                    : items.length === 1
+                      ? 'title'
+                      : 'titles'}
+                </span>
+              )}
+            </div>
+
+            {/* Unified Search Input + Franchise Dropdown directly underneath */}
+            <div className="flex w-full flex-col gap-2 lg:w-80">
+              <div className="relative w-full">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search title, creator, character, arc…"
+                  aria-label="Search library"
+                  className="h-9 w-full rounded-md border border-line bg-card pr-8 pl-9 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput('')}
+                    aria-label="Clear search"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1 text-ink-subtle hover:text-ink"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {hasFranchises && (
+                <div className="relative">
+                  <Layers className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
+                  <select
+                    aria-label="Filter by franchise"
+                    value=""
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      setYearFromInput('');
+                      setYearToInput('');
+                      updateParams({
+                        franchise: e.target.value,
+                        publisher: null,
+                        yearFrom: null,
+                        yearTo: null,
+                      });
+                    }}
+                    className="h-9 w-full appearance-none rounded-md border border-line bg-card pr-8 pl-9 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                  >
+                    <option value="">All Franchises ({franchises.length})</option>
+                    {franchises.map((f) => (
+                      <option key={f.franchiseKey} value={f.name}>
+                        {f.name} ({f.seriesCount})
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Media Type Pills, Grouping Switch & Editorial Filter / Sort Bar */}
+          <div className="space-y-3 border-b border-line pb-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by media type">
+                {MEDIA_PILLS.map((pill) => {
+                  const active = mediaType === pill.value;
+                  return (
+                    <button
+                      key={pill.value}
+                      type="button"
+                      onClick={() => {
+                        if (pill.value === mediaType) return;
+                        updateParams({
+                          media: pill.value === 'ALL' ? null : pill.value,
+                          franchise: null,
+                          publisher: null,
+                        });
+                      }}
+                      className={[
+                        'rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                        active
+                          ? 'bg-accent text-accent-fg'
+                          : 'text-ink-muted hover:bg-card-hover hover:text-ink',
+                      ].join(' ')}
+                    >
+                      {pill.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Mobile Filters Drawer Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((v) => !v)}
+                  aria-expanded={mobileFiltersOpen}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors md:hidden ${
+                    mobileFiltersOpen || secondaryFilterCount > 0
+                      ? 'border-accent/50 bg-accent-soft/60 text-accent-text'
+                      : 'border-line bg-card text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Filters
+                  {secondaryFilterCount > 0 && (
+                    <span className="rounded-sm bg-accent px-1.5 py-0.2 text-[10px] font-semibold tabular-nums text-accent-fg">
+                      {secondaryFilterCount}
+                    </span>
+                  )}
+                </button>
+
+                {/* Sort Dropdown */}
+                <div className="relative">
+                  <ArrowUpDown className="pointer-events-none absolute top-1/2 left-2.5 h-3 w-3 -translate-y-1/2 text-ink-subtle" />
+                  <select
+                    aria-label="Sort library"
+                    value={activeSort}
+                    onChange={(e) => {
+                      const val = e.target.value as LibrarySortOption;
+                      updateParams({ sort: val === 'title-asc' ? null : val });
+                    }}
+                    className="h-8 appearance-none rounded-md border border-line bg-card pr-7 pl-7 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                  >
+                    {SORT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-subtle" />
+                </div>
+
+                {!hasNarrowingFilters && (!filtersReady || hasFranchises) && (
+                  <div
+                    className="inline-flex h-8 items-center rounded-md border border-line bg-card p-0.5"
+                    role="group"
+                    aria-label="Browse grouping"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => updateParams({ view: null })}
+                      className={[
+                        'inline-flex h-full items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium transition-colors',
+                        displayViewMode === 'franchise' ? 'bg-card-hover text-ink' : 'text-ink-muted hover:text-ink',
+                      ].join(' ')}
+                    >
+                      <Layers className="h-3.5 w-3.5" />
+                      Franchises
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateParams({ view: 'series' })}
+                      className={[
+                        'inline-flex h-full items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium transition-colors',
+                        displayViewMode === 'series' ? 'bg-card-hover text-ink' : 'text-ink-muted hover:text-ink',
+                      ].join(' ')}
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" />
+                      Series
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Rich Editorial Filter Bar (inline on desktop, collapsible on mobile) */}
+            <div
+              className={`${
+                mobileFiltersOpen ? 'flex' : 'hidden md:flex'
+              } flex-wrap items-center gap-2 pt-0.5`}
+            >
+              {/* Publisher Filter */}
+              <div className="relative min-w-[160px] flex-1 sm:flex-none">
+                <select
+                  aria-label="Filter by publisher"
+                  value={activePublisher}
+                  onChange={(e) => updateParams({ publisher: e.target.value || null })}
+                  className="h-8 w-full appearance-none rounded-md border border-line bg-card pr-7 pl-2.5 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                >
+                  <option value="">All Publishers{publishers.length > 0 ? ` (${publishers.length})` : ''}</option>
+                  {activePublisher &&
+                    !publishers.some((p) => p.name.toLowerCase() === activePublisher.toLowerCase()) && (
+                      <option value={activePublisher}>{activePublisher}</option>
+                    )}
+                  {publishers.map((p) => (
+                    <option key={p.name.toLowerCase()} value={p.name}>
+                      {p.name} ({p.count})
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-subtle" />
+              </div>
+
+              {/* Status Filter */}
+              <div className="relative min-w-[132px] flex-1 sm:flex-none">
+                <select
+                  aria-label="Filter by reading status"
+                  value={activeStatus}
+                  onChange={(e) => {
+                    const val = e.target.value as LibraryReadStatusFilter;
+                    updateParams({ status: val === 'all' ? null : val });
+                  }}
+                  className="h-8 w-full appearance-none rounded-md border border-line bg-card pr-7 pl-2.5 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                >
+                  {STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.value === 'all' ? 'Status: All' : opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-subtle" />
+              </div>
+
+              {/* Decade / Era Quick Selector */}
+              <div className="relative min-w-[126px] flex-1 sm:flex-none">
+                <select
+                  aria-label="Filter by decade"
+                  value={matchedDecadeId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    const preset = DECADE_PRESETS.find((p) => p.id === id);
+                    if (!preset) return;
+                    setYearFromInput(preset.from ? String(preset.from) : '');
+                    setYearToInput(preset.to ? String(preset.to) : '');
+                    updateParams({
+                      yearFrom: preset.from ? String(preset.from) : null,
+                      yearTo: preset.to ? String(preset.to) : null,
+                    });
+                  }}
+                  className="h-8 w-full appearance-none rounded-md border border-line bg-card pr-7 pl-2.5 text-xs font-medium text-ink transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                >
+                  {scopedDecadePresets.map((p) => (
+                    <option key={p.id || 'any'} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                  {matchedDecadeId === 'custom' && <option value="custom">Custom Range</option>}
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-subtle" />
+              </div>
+
+              {/* Debounced From–To 4-Digit Year Range Inputs */}
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={yearFromInput}
+                  onChange={(e) => setYearFromInput(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+                  placeholder={yearBounds.min ? String(yearBounds.min) : 'From'}
+                  aria-label="From year"
+                  className="h-8 w-[68px] rounded-md border border-line bg-card px-2 text-center text-xs tabular-nums text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+                <span className="text-xs text-ink-subtle">–</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={yearToInput}
+                  onChange={(e) => setYearToInput(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+                  placeholder={yearBounds.max ? String(yearBounds.max) : 'To'}
+                  aria-label="To year"
+                  className="h-8 w-[68px] rounded-md border border-line bg-card px-2 text-center text-xs tabular-nums text-ink placeholder:text-ink-subtle focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+              </div>
+            </div>
+
+            {/* Removable Active Filter Chips */}
+            {activeChips.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {activeChips.map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={chip.onRemove}
+                    className="inline-flex items-center gap-1 rounded-sm border border-accent/35 bg-accent-soft/60 px-2 py-0.5 text-[11px] font-medium text-accent-text transition-colors hover:bg-accent-soft"
+                  >
+                    <span>{chip.label}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={clearAllTopLevelFilters}
+                  className="px-1.5 py-0.5 text-[11px] font-medium text-ink-muted transition-colors hover:text-ink"
+                >
+                  Clear all
+                </button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
       {/* Error */}
       {error && (
@@ -446,26 +1159,26 @@ export function LibraryPage() {
         <div className="sv-panel flex flex-col items-center justify-center rounded-lg border border-dashed border-line bg-card/50 px-6 py-20 text-center">
           <FolderOpen className="h-8 w-8 text-ink-subtle/60" strokeWidth={1.5} />
           <h2 className="mt-3 font-display text-base font-semibold text-ink">
-            {hasFilters ? 'No matching titles' : 'Library is empty'}
+            {activeFranchise
+              ? `No matching series in ${activeFranchiseInfo?.name ?? activeFranchise}`
+              : hasAnyResettableFilter
+                ? 'No matching titles'
+                : 'Library is empty'}
           </h2>
           <p className="mt-1 max-w-sm text-xs text-ink-muted">
-            {hasFilters
-              ? 'Try clearing your search, franchise filter, or media filter.'
+            {hasAnyResettableFilter
+              ? 'Try adjusting or clearing your active search, publisher, year, or status filters.'
               : user?.role === 'ADMIN'
                 ? 'Add a folder in Admin Settings and run Scan Now.'
                 : 'Ask your administrator to add and scan a library folder.'}
           </p>
-          {hasFilters ? (
+          {hasAnyResettableFilter ? (
             <button
               type="button"
-              onClick={() => {
-                setSearchInput('');
-                setDebouncedQuery('');
-                setSearchParams({});
-              }}
+              onClick={activeFranchise ? clearFranchiseInnerFilters : clearAllTopLevelFilters}
               className="mt-5 rounded-md border border-line bg-card px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-card-hover"
             >
-              Reset filters
+              {activeFranchise ? 'Clear Filters' : 'Reset filters'}
             </button>
           ) : user?.role === 'ADMIN' ? (
             <Link
@@ -479,7 +1192,11 @@ export function LibraryPage() {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-x-5">
-          {items.map((item) => {
+          {items.map((item, idx) => {
+            const staggerStyle =
+              idx < 12 ? ({ '--sv-stagger': `${idx * 20}ms` } as CSSProperties) : undefined;
+            const enterClass = idx < 12 ? 'sv-card-enter' : '';
+
             if (item.kind === 'franchise') {
               const readCount = item.readIssueCount ?? 0;
               const inProgCount = item.inProgressIssueCount ?? 0;
@@ -489,7 +1206,11 @@ export function LibraryPage() {
               const barWidth = isAllRead ? 100 : Math.max(pct, inProgCount > 0 ? 8 : 0);
 
               return (
-                <div key={`franchise-${item.name}`} className="group relative flex flex-col">
+                <div
+                  key={`franchise-${item.name}`}
+                  style={staggerStyle}
+                  className={`group relative flex flex-col ${enterClass}`}
+                >
                   {isAdmin && (
                     <button
                       type="button"
@@ -511,7 +1232,7 @@ export function LibraryPage() {
                   )}
                   <button
                     type="button"
-                    onClick={() => updateParams({ franchise: item.name, view: 'franchise' })}
+                    onClick={() => updateParams({ franchise: item.name })}
                     className="flex flex-1 flex-col text-left"
                   >
                     <div className="sv-poster relative aspect-[2/3] w-full overflow-hidden rounded-md bg-card-elevated ring-1 ring-black/15">
@@ -559,7 +1280,8 @@ export function LibraryPage() {
               <Link
                 key={item.id}
                 to={`/series/${encodeURIComponent(item.id)}`}
-                className="group flex flex-col"
+                style={staggerStyle}
+                className={`group flex flex-col ${enterClass}`}
               >
                 <div className="sv-poster relative aspect-[2/3] w-full overflow-hidden rounded-md bg-card-elevated ring-1 ring-black/15">
                   <CoverImage

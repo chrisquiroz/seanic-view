@@ -1,3 +1,4 @@
+import fsp from 'node:fs/promises';
 import { Worker } from 'node:worker_threads';
 import type { IssuePageMeta } from '@seanic-view/shared';
 import { ensureRuntimeDirs, tmpCacheDir } from '../../config.js';
@@ -17,8 +18,18 @@ import type {
 } from './types.js';
 
 const DEFAULT_MAX_OPS_PER_WORKER = 40;
+const LARGE_CBR_RECYCLE_BYTES = 100 * 1024 * 1024; // Recycle WASM worker immediately after >= 100 MB archives
 const OP_TIMEOUT_MS = 60_000;
 const PROBE_TIMEOUT_MS = 180_000;
+
+async function isLargeCbrFile(filePath: string): Promise<boolean> {
+  try {
+    const stat = await fsp.stat(filePath);
+    return stat.size >= LARGE_CBR_RECYCLE_BYTES;
+  } catch {
+    return false;
+  }
+}
 
 function getMaxOpsPerWorker(): number {
   const raw = Number.parseInt(process.env.CBR_WORKER_MAX_OPS ?? String(DEFAULT_MAX_OPS_PER_WORKER), 10);
@@ -304,9 +315,10 @@ export class CbrAdapter implements ComicContainerAdapter {
       }
     }
 
+    const recycleAfter = await isLargeCbrFile(filePath);
     const res = await workerClient.run<Extract<CbrWorkerResponse, { ok: true; op: 'inspect' }>>(
       (id) => ({ id, op: 'inspect', filePath }),
-      { timeoutMs: OP_TIMEOUT_MS }
+      { timeoutMs: OP_TIMEOUT_MS, recycleAfter }
     );
     return res.result;
   }
@@ -323,9 +335,10 @@ export class CbrAdapter implements ComicContainerAdapter {
       }
     }
 
+    const recycleAfter = await isLargeCbrFile(filePath);
     const res = await workerClient.run<Extract<CbrWorkerResponse, { ok: true; op: 'extractEntry' }>>(
       (id) => ({ id, op: 'extractEntry', filePath, entryName: page.name }),
-      { timeoutMs: OP_TIMEOUT_MS }
+      { timeoutMs: OP_TIMEOUT_MS, recycleAfter }
     );
     return { buffer: Buffer.from(res.buffer), isEncodedImage: true };
   }
@@ -358,9 +371,10 @@ export class CbrAdapter implements ComicContainerAdapter {
       }
     }
 
+    const recycleAfter = (await isLargeCbrFile(filePath)) || pages.length >= 6;
     const res = await workerClient.run<Extract<CbrWorkerResponse, { ok: true; op: 'extractBatch' }>>(
       (id) => ({ id, op: 'extractBatch', filePath, pages }),
-      { timeoutMs: PROBE_TIMEOUT_MS, recycleAfter: pages.length >= 6 }
+      { timeoutMs: PROBE_TIMEOUT_MS, recycleAfter }
     );
     for (const item of res.items) {
       out.set(item.index, { buffer: Buffer.from(item.buffer), isEncodedImage: true });

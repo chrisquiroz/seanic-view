@@ -9,6 +9,7 @@ import {
   Palette,
   Settings,
   Shield,
+  User as UserIcon,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -34,14 +35,15 @@ export function AppShell() {
     { to: '/shelves', label: 'Shelves', mobileLabel: 'Shelves', icon: Bookmark, end: false, desktopOnly: false },
     { to: '/reading-lists', label: 'Reading Lists', mobileLabel: 'Lists', icon: ListOrdered, end: false, desktopOnly: false },
     { to: '/downloads', label: 'Downloads', mobileLabel: 'Downloads', icon: Download, end: false, desktopOnly: true },
+    { to: '/themes', label: 'Themes', mobileLabel: 'Themes', icon: Palette, end: false, desktopOnly: true },
     ...(isAdmin ? [{ to: '/admin', label: 'Admin', mobileLabel: 'Admin', icon: Settings, end: false, desktopOnly: false }] : []),
   ];
   const mobileNavItems = navItems.filter((item) => !item.desktopOnly);
 
   return (
-    <div className="flex min-h-screen bg-obsidian text-ink">
+    <div className="sv-canvas flex min-h-screen bg-obsidian text-ink">
       {/* Slim Editorial Desktop Navigation Rail */}
-      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-line bg-card/90 backdrop-blur-md md:flex">
+      <aside className="sv-chrome sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-line bg-card/92 backdrop-blur-md md:flex">
         <div className="sv-accent-strip w-full shrink-0" />
         <div className="sv-themed-header flex h-14 items-center justify-between border-b border-line px-4">
           <NavLink to="/" className="focus:outline-none">
@@ -96,7 +98,7 @@ export function AppShell() {
           <div className="flex items-center gap-1 px-2.5 py-2.5">
             <NavLink
               to="/account"
-              title="Account, Stats & Themes"
+              title="Account & Reading Stats"
               className={({ isActive }) =>
                 [
                   'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 transition-colors',
@@ -113,9 +115,9 @@ export function AppShell() {
                     </span>
                   )}
                 </div>
-                <p className="truncate text-[11px] text-ink-subtle">@{user?.username} · Themes</p>
+                <p className="truncate text-[11px] text-ink-subtle">@{user?.username} · Account</p>
               </div>
-              <Palette className="h-3.5 w-3.5 shrink-0 text-ink-subtle" />
+              <UserIcon className="h-3.5 w-3.5 shrink-0 text-ink-subtle" />
             </NavLink>
             <button
               type="button"
@@ -133,7 +135,7 @@ export function AppShell() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-20 flex flex-col border-b border-line bg-card/92 backdrop-blur-md md:hidden">
+        <header className="sv-chrome sticky top-0 z-20 flex flex-col border-b border-line bg-card/92 backdrop-blur-md md:hidden">
           <div className="sv-accent-strip w-full" />
           <div className="sv-themed-header flex h-13 items-center justify-between px-4">
             <NavLink to="/" className="focus:outline-none">
@@ -159,9 +161,9 @@ export function AppShell() {
                 )}
               </NavLink>
               <NavLink
-                to="/account"
-                title="Account & Themes"
-                aria-label="Account and Themes"
+                to="/themes"
+                title="Themes"
+                aria-label="Themes"
                 className={({ isActive }) =>
                   [
                     'rounded-md p-2 transition-colors',
@@ -172,6 +174,21 @@ export function AppShell() {
                 }
               >
                 <Palette className="h-4 w-4" />
+              </NavLink>
+              <NavLink
+                to="/account"
+                title="Account & Stats"
+                aria-label="Account and Stats"
+                className={({ isActive }) =>
+                  [
+                    'rounded-md p-2 transition-colors',
+                    isActive
+                      ? 'bg-accent-soft text-accent-text'
+                      : 'text-ink-muted hover:bg-card-hover hover:text-ink',
+                  ].join(' ')
+                }
+              >
+                <UserIcon className="h-4 w-4" />
               </NavLink>
               <button
                 type="button"
@@ -217,7 +234,7 @@ export function AppShell() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 flex h-15 items-center justify-around border-t border-line bg-card/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        className="sv-chrome fixed inset-x-0 bottom-0 z-30 flex h-15 items-center justify-around border-t border-line bg-card/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         {mobileNavItems.map(({ to, mobileLabel, icon: Icon, end }) => (
           <NavLink

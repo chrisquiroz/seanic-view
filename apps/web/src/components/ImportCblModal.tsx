@@ -89,7 +89,7 @@ export function ImportCblModal({ open, isAdmin, onClose, onImported }: ImportCbl
       onClick={onClose}
     >
       <div
-        className="sv-panel w-full max-w-lg rounded-lg border border-line bg-card p-5 shadow-2xl"
+        className="sv-panel sv-panel-enter w-full max-w-lg rounded-lg border border-line bg-card p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-line pb-3">

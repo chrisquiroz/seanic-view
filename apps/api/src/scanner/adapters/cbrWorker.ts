@@ -30,6 +30,7 @@ export type CbrWorkerResponse =
   | { id: number; ok: false; message: string; reason?: string };
 
 const require = createRequire(import.meta.url);
+const MAX_SINGLE_ENTRY_BYTES = 100 * 1024 * 1024; // 100 MB cap per extracted page entry
 const tmpDir: string = (workerData as { tmpCacheDir?: string } | undefined)?.tmpCacheDir
   ? (workerData as { tmpCacheDir: string }).tmpCacheDir
   : path.resolve(process.cwd(), 'data', 'cache', 'tmp');
@@ -178,6 +179,12 @@ async function extractExactEntryToBuffer(filePath: string, exactName: string): P
     }
 
     if (!extracted) return null;
+    const stat = await fsp.stat(outFilePath);
+    if (stat.size > MAX_SINGLE_ENTRY_BYTES) {
+      throw new Error(
+        `Extracted CBR entry "${exactName}" exceeds size limit (${Math.round(stat.size / (1024 * 1024))} MB > 100 MB)`
+      );
+    }
     return await fsp.readFile(outFilePath);
   } finally {
     await fsp.rm(workDir, { recursive: true, force: true }).catch(() => undefined);
@@ -392,8 +399,11 @@ async function handleExtractBatch(
 
         const extractedPath = path.join(workDir, flatName);
         try {
-          const buf = await fsp.readFile(extractedPath);
-          items.push({ index: pageIndex, buffer: toOwnedArrayBuffer(buf) });
+          const stat = await fsp.stat(extractedPath);
+          if (stat.size <= MAX_SINGLE_ENTRY_BYTES) {
+            const buf = await fsp.readFile(extractedPath);
+            items.push({ index: pageIndex, buffer: toOwnedArrayBuffer(buf) });
+          }
         } finally {
           await fsp.unlink(extractedPath).catch(() => undefined);
         }

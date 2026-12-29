@@ -1,120 +1,25 @@
 import {
+  ArrowRight,
   Check,
   Download,
   Loader2,
-  Moon,
+  Palette,
   Share,
   Shield,
   Smartphone,
-  Sun,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { PersonalStatsResponse, ThemeId } from '@seanic-view/shared';
+import type { PersonalStatsResponse } from '@seanic-view/shared';
 import { useAuth } from '../context/AuthContext';
 import { api, ApiError } from '../lib/api';
 import { useOffline } from '../offline';
-import { applyThemeToDocument, THEMES, type ThemeDefinition } from '../themes';
-
-function ThemeMiniPreview({ theme }: { theme: ThemeDefinition }) {
-  const s = theme.swatches;
-  const isComicPanel = theme.cardStyle === 'comic-panel' || theme.cardStyle === 'newsprint';
-  const stripGradient =
-    theme.chips && theme.chips.length > 0
-      ? `linear-gradient(90deg, ${theme.chips
-          .map((c, i) => `${c} ${(i / theme.chips!.length) * 100}% ${((i + 1) / theme.chips!.length) * 100}%`)
-          .join(', ')})`
-      : s.accent;
-
-  return (
-    <div
-      className="relative overflow-hidden rounded-md border"
-      style={{
-        backgroundColor: s.bg,
-        borderColor: s.border,
-        borderWidth: isComicPanel ? '2px' : '1px',
-        boxShadow: isComicPanel
-          ? theme.isLight
-            ? '3px 3px 0 0 #2a2724'
-            : '3px 3px 0 0 rgba(3, 8, 22, 0.85)'
-          : 'none',
-      }}
-      aria-hidden="true"
-    >
-      <div className="h-[3px] w-full" style={{ background: stripGradient }} />
-
-      <div className="flex h-22">
-        {/* Mini navigation rail */}
-        <div
-          className="flex w-13 shrink-0 flex-col gap-1.5 border-r p-2"
-          style={{ backgroundColor: s.surface, borderColor: s.border }}
-        >
-          <div className="h-2 w-6 rounded-[2px]" style={{ backgroundColor: s.accent }} />
-          <div
-            className="mt-1 h-1.5 w-8 border-l-2 pl-1"
-            style={{ borderColor: s.accent, backgroundColor: s.text, opacity: 0.75 }}
-          />
-          <div className="h-1.5 w-6" style={{ backgroundColor: s.textMuted, opacity: 0.45 }} />
-          <div className="h-1.5 w-7" style={{ backgroundColor: s.textMuted, opacity: 0.35 }} />
-          {theme.chips && (
-            <div className="mt-auto flex items-center gap-1">
-              {theme.chips.map((chip) => (
-                <span
-                  key={chip}
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: chip }}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Mini poster shelf */}
-        <div className="flex flex-1 flex-col justify-between p-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="space-y-1">
-              <div className="h-1.5 w-14 rounded-[1px]" style={{ backgroundColor: s.text }} />
-              <div className="h-1 w-9 rounded-[1px]" style={{ backgroundColor: s.textMuted, opacity: 0.6 }} />
-            </div>
-            <div
-              className="rounded-sm px-1.5 py-0.5 text-[8px] font-bold tracking-wide uppercase"
-              style={{ backgroundColor: s.accent, color: s.accentFg }}
-            >
-              Read
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-1.5">
-            {[s.secondary, s.accent, s.highlight ?? s.surfaceElevated].map((bar, idx) => (
-              <div
-                key={idx}
-                className="flex h-10 flex-col justify-end overflow-hidden rounded-[3px] border"
-                style={{
-                  backgroundColor: s.surfaceElevated,
-                  borderColor: s.border,
-                  borderWidth: isComicPanel ? '1.5px' : '1px',
-                }}
-              >
-                <div
-                  className="h-[2px] w-full"
-                  style={{ backgroundColor: bar, opacity: idx === 2 && !s.highlight ? 0.9 : 0.9 }}
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+import { getThemeDefinition, THEMES } from '../themes';
 
 export function AccountPage() {
   const { user, setUser } = useAuth();
   const { canInstall, isInstalled, isIosSafari, promptInstall, downloads } = useOffline();
   const [installing, setInstalling] = useState(false);
-
-  const [savingThemeId, setSavingThemeId] = useState<ThemeId | null>(null);
-  const [themeError, setThemeError] = useState<string | null>(null);
 
   const [stats, setStats] = useState<PersonalStatsResponse | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
@@ -154,26 +59,7 @@ export function AccountPage() {
 
   if (!user) return null;
 
-  const handleSelectTheme = async (themeId: ThemeId) => {
-    if (themeId === user.themeId || savingThemeId) return;
-    const previousUser = user;
-    setThemeError(null);
-    setSavingThemeId(themeId);
-
-    applyThemeToDocument(themeId, true);
-    setUser({ ...user, themeId });
-
-    try {
-      const { user: updated } = await api.account.updateTheme(themeId);
-      setUser(updated);
-    } catch (err) {
-      applyThemeToDocument(previousUser.themeId, true);
-      setUser(previousUser);
-      setThemeError(err instanceof ApiError ? err.message : 'Unable to save theme preference');
-    } finally {
-      setSavingThemeId(null);
-    }
-  };
+  const activeTheme = getThemeDefinition(user.themeId);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,7 +129,7 @@ export function AccountPage() {
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-line/70 pb-4">
         <div className="flex flex-wrap items-baseline gap-2.5">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-[26px]">
-            Account &amp; Themes
+            Account
           </h1>
           <span className="text-xs text-ink-muted">
             {user.displayName} <span className="text-ink-subtle">@{user.username}</span>
@@ -298,74 +184,24 @@ export function AccountPage() {
         </div>
       )}
 
-      {/* 3×3 Theme Gallery (9 Themes) */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/70 pb-2.5">
-          <div className="flex items-baseline gap-2.5">
-            <h2 className="font-display text-base font-semibold text-ink">Themes</h2>
-            <span className="text-xs tabular-nums text-ink-subtle">{THEMES.length} palettes · synced per account</span>
+      {/* Compact Active Theme Link Row */}
+      <Link
+        to="/themes"
+        className="sv-panel group flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-card px-4 py-3.5 transition-colors hover:border-line-strong hover:bg-card-hover/60"
+      >
+        <div className="flex items-center gap-3">
+          <Palette className="h-4 w-4 shrink-0 text-accent-text" />
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs">
+            <span className="font-display text-sm font-semibold text-ink">Active Theme:</span>
+            <span className="font-medium text-ink">{activeTheme.name}</span>
+            <span className="text-ink-subtle">({activeTheme.material})</span>
           </div>
-          <span className="text-[11px] text-ink-subtle">Reader stage stays dark-room independent</span>
         </div>
-
-        {themeError && (
-          <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
-            {themeError}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {THEMES.map((theme) => {
-            const isActive = user.themeId === theme.id;
-            const isSaving = savingThemeId === theme.id;
-            return (
-              <button
-                key={theme.id}
-                type="button"
-                disabled={savingThemeId !== null}
-                onClick={() => void handleSelectTheme(theme.id)}
-                aria-pressed={isActive}
-                className={`sv-panel group flex flex-col rounded-lg border p-3 text-left transition-all disabled:cursor-wait ${
-                  isActive
-                    ? 'border-accent bg-accent-soft/45 ring-1 ring-accent'
-                    : 'border-line bg-card hover:border-line-strong hover:bg-card-hover/60'
-                }`}
-              >
-                <ThemeMiniPreview theme={theme} />
-
-                <div className="mt-3 flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-display text-sm font-semibold text-ink">
-                        {theme.name}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 rounded-sm bg-obsidian px-1.5 py-0.5 text-[10px] font-medium text-ink-muted ring-1 ring-line">
-                        {theme.isLight ? <Sun className="h-2.5 w-2.5" /> : <Moon className="h-2.5 w-2.5" />}
-                        {theme.isLight ? 'Light' : 'Dark'}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] font-medium text-ink-subtle">{theme.tagline}</p>
-                  </div>
-
-                  {isSaving ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg">
-                      <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                      Saving
-                    </span>
-                  ) : isActive ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-accent-fg">
-                      <Check className="h-2.5 w-2.5" />
-                      Active
-                    </span>
-                  ) : null}
-                </div>
-
-                <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">{theme.description}</p>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-accent-text transition-transform group-hover:translate-x-0.5">
+          Browse {THEMES.length} Themes
+          <ArrowRight className="h-3.5 w-3.5" />
+        </span>
+      </Link>
 
       {/* Personal Reading Stats */}
       <section className="space-y-4">

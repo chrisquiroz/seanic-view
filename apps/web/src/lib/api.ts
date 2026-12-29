@@ -16,8 +16,11 @@ import type {
   IssueDetailResponse,
   IssueManifestResponse,
   IssueSearchResult,
+  LibraryFiltersResponse,
   LibraryGridItem,
+  LibraryReadStatusFilter,
   LibraryRoot,
+  LibrarySortOption,
   LibraryViewMode,
   MediaFilter,
   MediaType,
@@ -207,13 +210,30 @@ export const api = {
       view: LibraryViewMode;
       q?: string;
       franchise?: string | null;
+      publisher?: string | null;
+      yearFrom?: number | null;
+      yearTo?: number | null;
+      status?: LibraryReadStatusFilter;
+      sort?: LibrarySortOption;
     }) => {
       const search = new URLSearchParams();
       search.set('mediaType', params.mediaType);
       search.set('view', params.view);
       if (params.q && params.q.trim()) search.set('q', params.q.trim());
       if (params.franchise) search.set('franchise', params.franchise);
+      if (params.publisher) search.set('publisher', params.publisher);
+      if (params.yearFrom) search.set('yearFrom', String(params.yearFrom));
+      if (params.yearTo) search.set('yearTo', String(params.yearTo));
+      if (params.status && params.status !== 'all') search.set('status', params.status);
+      if (params.sort && params.sort !== 'title-asc') search.set('sort', params.sort);
       return requestJson<{ items: LibraryGridItem[]; total: number }>(`/api/library/series?${search.toString()}`);
+    },
+    getFilters: (mediaType?: MediaFilter, franchise?: string | null) => {
+      const search = new URLSearchParams();
+      if (mediaType && mediaType !== 'ALL') search.set('mediaType', mediaType);
+      if (franchise && franchise.trim()) search.set('franchise', franchise.trim());
+      const qs = search.toString();
+      return requestJson<LibraryFiltersResponse>(`/api/library/filters${qs ? `?${qs}` : ''}`);
     },
     listFranchises: (mediaType?: MediaFilter) => {
       const qs = mediaType && mediaType !== 'ALL' ? `?mediaType=${encodeURIComponent(mediaType)}` : '';

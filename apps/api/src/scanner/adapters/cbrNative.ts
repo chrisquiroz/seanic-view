@@ -19,6 +19,7 @@ import {
 const execFileAsync = promisify(execFile);
 
 const MAX_EXEC_BUFFER_BYTES = 16 * 1024 * 1024; // 16 MB
+const MAX_SINGLE_ENTRY_BYTES = 100 * 1024 * 1024; // 100 MB cap per extracted page entry
 const LIST_OR_EXTRACT_TIMEOUT_MS = 60_000;
 const PROBE_TIMEOUT_MS = 180_000;
 
@@ -275,6 +276,13 @@ export async function nativeExtractSingleEntry(
       throw new Error(`Native ${tool.kind} extracted 0 files for entry: ${entryName}`);
     }
 
+    const stat = await fsp.stat(extractedFile);
+    if (stat.size > MAX_SINGLE_ENTRY_BYTES) {
+      throw new Error(
+        `Extracted CBR entry "${entryName}" exceeds size limit (${Math.round(stat.size / (1024 * 1024))} MB > 100 MB)`
+      );
+    }
+
     return await fsp.readFile(extractedFile);
   } finally {
     await fsp.rm(workDir, { recursive: true, force: true }).catch((err) => {
@@ -448,6 +456,8 @@ export async function nativeExtractMultipleEntries(
       const norm = normalizeArchiveEntryName(page.name);
       const extractedPath = fileMap.get(norm) ?? fileMap.get(norm.toLowerCase());
       if (!extractedPath) continue;
+      const stat = await fsp.stat(extractedPath);
+      if (stat.size > MAX_SINGLE_ENTRY_BYTES) continue;
       out.set(page.index, await fsp.readFile(extractedPath));
     }
 

@@ -1,11 +1,15 @@
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import {
+  LibraryReadStatusFilterSchema,
+  LibrarySortOptionSchema,
   LibraryViewModeSchema,
   MediaFilterSchema,
   type FranchiseGroup,
   type FranchiseSummaryOption,
   type LibraryGridItem,
+  type LibraryPublisherOption,
+  type LibrarySortOption,
   type MediaType,
   type SeriesResumeState,
 } from '@seanic-view/shared';
@@ -132,6 +136,64 @@ export function buildFranchiseSummaryOptions(
   return results;
 }
 
+function parseOptionalYear(raw: unknown): number | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!/^\d{4}$/.test(trimmed)) return null;
+  const n = Number.parseInt(trimmed, 10);
+  return n >= 1800 && n <= 2150 ? n : null;
+}
+
+function parseLibrarySort(raw: unknown): LibrarySortOption {
+  if (typeof raw !== 'string') return 'title-asc';
+  const lowered = raw.trim().toLowerCase();
+  if (lowered === 'title') return 'title-asc';
+  const parsed = LibrarySortOptionSchema.safeParse(lowered);
+  return parsed.success ? parsed.data : 'title-asc';
+}
+
+function compareNullableYears(
+  a: number | null | undefined,
+  b: number | null | undefined,
+  direction: 'asc' | 'desc'
+): number {
+  const hasA = typeof a === 'number' && Number.isFinite(a);
+  const hasB = typeof b === 'number' && Number.isFinite(b);
+  if (hasA && hasB) {
+    return direction === 'desc' ? b - a : a - b;
+  }
+  if (hasA) return -1;
+  if (hasB) return 1;
+  return 0;
+}
+
+function sortGridItems(items: LibraryGridItem[], sort: LibrarySortOption): LibraryGridItem[] {
+  return items.sort((a, b) => {
+    if (sort === 'title-desc') {
+      return compareNatural(b.sortTitle, a.sortTitle);
+    }
+    if (sort === 'year-desc') {
+      return (
+        compareNullableYears(a.startYear, b.startYear, 'desc') ||
+        compareNatural(a.sortTitle, b.sortTitle)
+      );
+    }
+    if (sort === 'year-asc') {
+      return (
+        compareNullableYears(a.startYear, b.startYear, 'asc') ||
+        compareNatural(a.sortTitle, b.sortTitle)
+      );
+    }
+    if (sort === 'recent') {
+      return (b.createdAt ?? 0) - (a.createdAt ?? 0) || compareNatural(a.sortTitle, b.sortTitle);
+    }
+    if (sort === 'issues-desc') {
+      return b.issueCount - a.issueCount || compareNatural(a.sortTitle, b.sortTitle);
+    }
+    return compareNatural(a.sortTitle, b.sortTitle);
+  });
+}
+
 libraryRouter.get('/franchises', async (req, res) => {
   const mediaParam = typeof req.query.mediaType === 'string' ? req.query.mediaType.toUpperCase() : 'ALL';
   const mediaParsed = MediaFilterSchema.safeParse(mediaParam);
@@ -148,6 +210,86 @@ libraryRouter.get('/franchises', async (req, res) => {
   res.json({ franchises });
 });
 
+libraryRouter.get('/filters', async (req, res) => {
+  const mediaParam =
+    typeof req.query.mediaType === 'string'
+      ? req.query.mediaType.toUpperCase()
+      : typeof req.query.media === 'string'
+        ? req.query.media.toUpperCase()
+        : 'ALL';
+  const mediaParsed = MediaFilterSchema.safeParse(mediaParam);
+  const mediaFilter = mediaParsed.success ? mediaParsed.data : 'ALL';
+  const franchiseFilter = typeof req.query.franchise === 'string' ? req.query.franchise.trim() : '';
+
+  const [seriesRows, metaRows] = await Promise.all([
+    mediaFilter === 'ALL'
+      ? db.select().from(series)
+      : db.select().from(series).where(eq(series.mediaType, mediaFilter)),
+    db.select().from(franchiseMeta),
+  ]);
+
+  const franchises = buildFranchiseSummaryOptions(seriesRows, metaRows);
+
+  // When `franchise` is provided, scope publishers & year range strictly to series in that franchise
+  const scopedSeriesRows = franchiseFilter
+    ? (() => {
+        const fKey = normalizeFranchiseKey(franchiseFilter);
+        return seriesRows.filter(
+          (row) => row.franchiseGroup && normalizeFranchiseKey(row.franchiseGroup) === fKey
+        );
+      })()
+    : seriesRows;
+
+  // Merge distinct publishers case-insensitively while preserving canonical display casing
+  const pubBuckets = new Map<string, { name: string; count: number }>();
+  const yearSet = new Set<number>();
+
+  for (const row of scopedSeriesRows) {
+    const pub = row.publisher?.trim();
+    if (pub) {
+      const key = pub.toLowerCase();
+      const existing = pubBuckets.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        pubBuckets.set(key, { name: pub, count: 1 });
+      }
+    }
+    if (typeof row.startYear === 'number' && row.startYear >= 1800 && row.startYear <= 2150) {
+      yearSet.add(row.startYear);
+    }
+  }
+
+  // Lean projection on issues.year (never loading pages_json) for complete year coverage
+  if (scopedSeriesRows.length > 0) {
+    const seriesIds = scopedSeriesRows.map((r) => r.id);
+    const issueYearRows = await db
+      .selectDistinct({ year: issues.year })
+      .from(issues)
+      .where(and(inArray(issues.seriesId, seriesIds), isNotNull(issues.year)));
+    for (const r of issueYearRows) {
+      if (typeof r.year === 'number' && r.year >= 1800 && r.year <= 2150) {
+        yearSet.add(r.year);
+      }
+    }
+  }
+
+  const publishers: LibraryPublisherOption[] = [...pubBuckets.values()].sort((a, b) =>
+    compareNatural(a.name, b.name)
+  );
+  const years = [...yearSet].sort((a, b) => b - a);
+  const maxYear = years.length > 0 ? years[0]! : null;
+  const minYear = years.length > 0 ? years[years.length - 1]! : null;
+
+  res.json({
+    publishers,
+    years,
+    minYear,
+    maxYear,
+    franchises,
+  });
+});
+
 libraryRouter.get('/series', async (req, res) => {
   const mediaParam = typeof req.query.mediaType === 'string' ? req.query.mediaType.toUpperCase() : 'ALL';
   const mediaParsed = MediaFilterSchema.safeParse(mediaParam);
@@ -159,7 +301,19 @@ libraryRouter.get('/series', async (req, res) => {
 
   const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const franchiseFilter = typeof req.query.franchise === 'string' ? req.query.franchise.trim() : '';
-  const sortParam = typeof req.query.sort === 'string' ? req.query.sort.toLowerCase() : 'title';
+  const publisherFilter = typeof req.query.publisher === 'string' ? req.query.publisher.trim() : '';
+  const rawYearFrom = parseOptionalYear(req.query.yearFrom);
+  const rawYearTo = parseOptionalYear(req.query.yearTo);
+  const yearFrom =
+    rawYearFrom !== null && rawYearTo !== null ? Math.min(rawYearFrom, rawYearTo) : rawYearFrom;
+  const yearTo =
+    rawYearFrom !== null && rawYearTo !== null ? Math.max(rawYearFrom, rawYearTo) : rawYearTo;
+
+  const statusParam = typeof req.query.status === 'string' ? req.query.status.toLowerCase() : 'all';
+  const statusParsed = LibraryReadStatusFilterSchema.safeParse(statusParam);
+  const statusFilter = statusParsed.success ? statusParsed.data : 'all';
+
+  const sortOption = parseLibrarySort(req.query.sort);
 
   let filtered;
   if (query.length > 0) {
@@ -208,10 +362,31 @@ libraryRouter.get('/series', async (req, res) => {
     );
   }
 
-  if (sortParam === 'recent') {
-    filtered.sort((a, b) => b.createdAt - a.createdAt || compareNatural(a.sortTitle, b.sortTitle));
-  } else {
-    filtered.sort((a, b) => compareNatural(a.sortTitle, b.sortTitle));
+  if (publisherFilter) {
+    const pKey = publisherFilter.toLowerCase();
+    filtered = filtered.filter((row) => (row.publisher?.trim().toLowerCase() ?? '') === pKey);
+  }
+
+  if ((yearFrom !== null || yearTo !== null) && filtered.length > 0) {
+    // Lean projection strictly on issues.seriesId (never loading pages_json)
+    const seriesIds = filtered.map((r) => r.id);
+    const yearConditions = [inArray(issues.seriesId, seriesIds), isNotNull(issues.year)];
+    if (yearFrom !== null) yearConditions.push(gte(issues.year, yearFrom));
+    if (yearTo !== null) yearConditions.push(lte(issues.year, yearTo));
+
+    const issueYearMatches = await db
+      .selectDistinct({ seriesId: issues.seriesId })
+      .from(issues)
+      .where(and(...yearConditions));
+    const issueMatchedSeriesSet = new Set(issueYearMatches.map((r) => r.seriesId));
+
+    filtered = filtered.filter((row) => {
+      if (issueMatchedSeriesSet.has(row.id)) return true;
+      if (typeof row.startYear !== 'number') return false;
+      if (yearFrom !== null && row.startYear < yearFrom) return false;
+      if (yearTo !== null && row.startYear > yearTo) return false;
+      return true;
+    });
   }
 
   // Aggregate per-user reading progress & userMeta for the returned series
@@ -267,6 +442,19 @@ libraryRouter.get('/series', async (req, res) => {
     }
   }
 
+  if (statusFilter !== 'all') {
+    filtered = filtered.filter((row) => {
+      const agg = progressBySeries.get(row.id);
+      const readCount = agg?.readCount ?? 0;
+      const inProgCount = agg?.inProgressCount ?? 0;
+      const isCompleted = row.issueCount > 0 && readCount >= row.issueCount;
+      const isUnread = readCount === 0 && inProgCount === 0;
+      if (statusFilter === 'completed') return isCompleted;
+      if (statusFilter === 'unread') return isUnread;
+      return !isCompleted && !isUnread; // in-progress
+    });
+  }
+
   const enrichSeries = (row: (typeof filtered)[number]) => {
     const dto = toSeriesDto(row);
     const agg = progressBySeries.get(row.id);
@@ -284,11 +472,20 @@ libraryRouter.get('/series', async (req, res) => {
     };
   };
 
-  if (viewMode === 'series' || franchiseFilter) {
+  const hasNarrowingFilter =
+    Boolean(franchiseFilter) ||
+    Boolean(publisherFilter) ||
+    yearFrom !== null ||
+    yearTo !== null ||
+    statusFilter !== 'all' ||
+    query.length > 0;
+
+  if (viewMode === 'series' || hasNarrowingFilter) {
     const items: LibraryGridItem[] = filtered.map((row) => ({
       kind: 'series',
       ...enrichSeries(row),
     }));
+    sortGridItems(items, sortOption);
     res.json({ items, total: items.length });
     return;
   }
@@ -307,6 +504,9 @@ libraryRouter.get('/series', async (req, res) => {
       issueCount: number;
       readIssueCount: number;
       inProgressIssueCount: number;
+      minYear: number | null;
+      maxYear: number | null;
+      latestCreatedAt: number;
     }
   >();
   const standalones: LibraryGridItem[] = [];
@@ -327,6 +527,9 @@ libraryRouter.get('/series', async (req, res) => {
       issueCount: 0,
       readIssueCount: 0,
       inProgressIssueCount: 0,
+      minYear: null,
+      maxYear: null,
+      latestCreatedAt: 0,
     };
     const agg = progressBySeries.get(row.id);
     bucket.rows.push(row);
@@ -334,6 +537,13 @@ libraryRouter.get('/series', async (req, res) => {
     bucket.issueCount += row.issueCount;
     bucket.readIssueCount += agg?.readCount ?? 0;
     bucket.inProgressIssueCount += agg?.inProgressCount ?? 0;
+    if (typeof row.startYear === 'number') {
+      bucket.minYear = bucket.minYear === null ? row.startYear : Math.min(bucket.minYear, row.startYear);
+      bucket.maxYear = bucket.maxYear === null ? row.startYear : Math.max(bucket.maxYear, row.startYear);
+    }
+    if (row.createdAt > bucket.latestCreatedAt) {
+      bucket.latestCreatedAt = row.createdAt;
+    }
     groups.set(key, bucket);
   }
 
@@ -361,6 +571,8 @@ libraryRouter.get('/series', async (req, res) => {
       customCoverUrl,
       customCoverUpdatedAt,
       mediaTypes: [...bucket.mediaTypes],
+      startYear: sortOption === 'year-desc' ? bucket.maxYear : bucket.minYear,
+      createdAt: bucket.latestCreatedAt,
       readIssueCount: bucket.readIssueCount,
       inProgressIssueCount: bucket.inProgressIssueCount,
       progressPercent:
@@ -370,9 +582,7 @@ libraryRouter.get('/series', async (req, res) => {
     });
   }
 
-  const combined: LibraryGridItem[] = [...franchiseItems, ...standalones].sort((a, b) =>
-    compareNatural(a.sortTitle, b.sortTitle)
-  );
+  const combined: LibraryGridItem[] = sortGridItems([...franchiseItems, ...standalones], sortOption);
 
   res.json({ items: combined, total: combined.length });
 });

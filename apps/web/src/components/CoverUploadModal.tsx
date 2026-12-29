@@ -128,7 +128,7 @@ export function CoverUploadModal({
       aria-label={`Change cover for ${title}`}
     >
       <div
-        className="sv-panel w-full max-w-lg overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
+        className="sv-panel sv-panel-enter w-full max-w-lg overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">

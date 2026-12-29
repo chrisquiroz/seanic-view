@@ -16,6 +16,7 @@ import { SeriesDetailPage } from './pages/SeriesDetailPage';
 import { SetupPage } from './pages/SetupPage';
 import { ShelfDetailPage } from './pages/ShelfDetailPage';
 import { ShelvesPage } from './pages/ShelvesPage';
+import { ThemesPage } from './pages/ThemesPage';
 
 function LoadingScreen() {
   return (
@@ -83,6 +84,7 @@ export function App() {
           <Route path="/reading-lists" element={<ReadingListsPage />} />
           <Route path="/reading-lists/:id" element={<ReadingListDetailPage />} />
           <Route path="/downloads" element={<DownloadsPage />} />
+          <Route path="/themes" element={<ThemesPage />} />
           <Route path="/series/:id" element={<SeriesDetailPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/admin" element={<RequireAdminRoute />} />

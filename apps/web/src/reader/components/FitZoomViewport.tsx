@@ -1,8 +1,9 @@
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FitMode } from '@seanic-view/shared';
 import { api } from '../../lib/api';
 import type { SpreadSlot } from '../types';
+import { ResilientPageImage, type PageImageStatus } from './ResilientPageImage';
 
 interface FitZoomViewportProps {
   issueId: string;
@@ -11,6 +12,8 @@ interface FitZoomViewportProps {
   targetWidth: number;
   autoTrim: boolean;
   filterCss?: string;
+  turnDirection?: 'next' | 'prev' | null;
+  turnToken?: number;
   resolvePageUrl?: (pageIndex: number, width: number, quality: number, trim: boolean) => string | null;
   onPrev: () => void;
   onNext: () => void;
@@ -43,6 +46,8 @@ export function FitZoomViewport({
   targetWidth,
   autoTrim,
   filterCss,
+  turnDirection = null,
+  turnToken = 0,
   resolvePageUrl,
   onPrev,
   onNext,
@@ -51,8 +56,7 @@ export function FitZoomViewport({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stageSize, setStageSize] = useState({ w: 1280, h: 800 });
   const [loadedDims, setLoadedDims] = useState<Record<number, LoadedDims>>({});
-  const [failedPages, setFailedPages] = useState<Record<number, boolean>>({});
-  const [retryNonce, setRetryNonce] = useState(0);
+  const [pageStatuses, setPageStatuses] = useState<Record<number, PageImageStatus>>({});
 
   const [transform, setTransform] = useState<TransformState>({ scale: 1, x: 0, y: 0 });
   const [animateTransform, setAnimateTransform] = useState(false);
@@ -157,16 +161,20 @@ export function FitZoomViewport({
     return { scale: 1, x: 0, y: alignTop ? maxY : 0 };
   }, [baseSize.h, stageSize.h, fitMode]);
 
-  const slotKey = `${issueId}:${slot.index}:${slot.pages.map((p) => p.index).join('-')}:${fitMode}:${autoTrim ? 1 : 0}`;
+  const perPageWidth = slot.isDouble
+    ? Math.min(1400, Math.max(900, Math.round(targetWidth * 0.75)))
+    : targetWidth;
+  const pageSignature = slot.pages.map((p) => p.index).join('-');
+  const slotKey = `${issueId}:${slot.index}:${pageSignature}:${fitMode}:${autoTrim ? 1 : 0}:${perPageWidth}`;
   const prevSlotKeyRef = useRef(slotKey);
 
-  // Reset zoom/pan cleanly whenever navigating to a new page/spread or changing fit/trim
+  // Reset zoom/pan and per-page load status cleanly on page/spread, fit, trim, or width change
   useEffect(() => {
     if (prevSlotKeyRef.current !== slotKey) {
       prevSlotKeyRef.current = slotKey;
       setAnimateTransform(false);
       setTransform(defaultTransform());
-      setFailedPages({});
+      setPageStatuses({});
     }
   }, [slotKey, defaultTransform]);
 
@@ -175,10 +183,10 @@ export function FitZoomViewport({
     setTransform((prev) => clampTransform(prev));
   }, [clampTransform]);
 
-  // Re-align initial top offset on Fit-to-Width once image dimensions settle at 1x
+  // Clear cached natural dimensions when source issue, trim, or requested width changes
   useEffect(() => {
     setLoadedDims({});
-  }, [issueId, autoTrim, retryNonce]);
+  }, [issueId, autoTrim, perPageWidth]);
 
   useEffect(() => {
     return () => {
@@ -392,9 +400,17 @@ export function FitZoomViewport({
     }
   };
 
-  const allLoaded = slot.pages.every((p) => Boolean(loadedDims[p.index]) || Boolean(failedPages[p.index]));
-  const perPageWidth = slot.isDouble ? Math.min(1400, Math.max(900, Math.round(targetWidth * 0.75))) : targetWidth;
+  const allSettled = slot.pages.every((p) => {
+    const st = pageStatuses[p.index];
+    return st === 'loaded' || st === 'error' || Boolean(loadedDims[p.index]);
+  });
   const isInteractivePan = transform.scale > 1.02 || baseSize.h > stageSize.h + 2 || baseSize.w > stageSize.w + 2;
+  const turnAnimClass =
+    turnToken > 0 && turnDirection === 'next'
+      ? 'sv-turn-next'
+      : turnToken > 0 && turnDirection === 'prev'
+        ? 'sv-turn-prev'
+        : '';
 
   return (
     <div
@@ -408,95 +424,70 @@ export function FitZoomViewport({
         isInteractivePan ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
       }`}
     >
-      {!allLoaded && (
+      {!allSettled && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <Loader2 className="h-7 w-7 animate-spin text-accent" />
         </div>
       )}
 
+      {/* Dedicated directional page-turn wrapper isolated from zoom/pan transform coordinates (Safeguard 4) */}
       <div
-        style={{
-          width: `${baseSize.w}px`,
-          height: `${baseSize.h}px`,
-          transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
-          transformOrigin: 'center center',
-          transition: animateTransform ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
-          willChange: 'transform',
-        }}
-        className="flex shrink-0 items-center justify-center"
+        key={`${issueId}:${pageSignature}:${turnToken}`}
+        className={`flex items-center justify-center ${turnAnimClass}`}
       >
-        {slot.pages.map((page) => {
-          const baseUrl = resolvePageUrl
-            ? resolvePageUrl(page.index, perPageWidth, 82, autoTrim)
-            : api.media.pageUrl(issueId, page.index, perPageWidth, 82, autoTrim);
-          const url =
-            baseUrl === null
-              ? null
-              : retryNonce > 0 && !baseUrl.startsWith('blob:')
-                ? `${baseUrl}&r=${retryNonce}`
-                : baseUrl;
-          const failed = failedPages[page.index];
-          const isLoaded = Boolean(loadedDims[page.index]);
+        <div
+          style={{
+            width: `${baseSize.w}px`,
+            height: `${baseSize.h}px`,
+            transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
+            transformOrigin: 'center center',
+            transition: animateTransform ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
+            willChange: 'transform',
+          }}
+          className="flex shrink-0 items-center justify-center"
+        >
+          {slot.pages.map((page) => {
+            const url = resolvePageUrl
+              ? resolvePageUrl(page.index, perPageWidth, 82, autoTrim)
+              : api.media.pageUrl(issueId, page.index, perPageWidth, 82, autoTrim);
+            const isLoaded = pageStatuses[page.index] === 'loaded' || Boolean(loadedDims[page.index]);
 
-          if (url === null) {
+            if (url === null) {
+              return (
+                <div
+                  key={page.index}
+                  className="flex h-full min-w-[200px] flex-1 items-center justify-center"
+                />
+              );
+            }
+
             return (
-              <div
+              <ResilientPageImage
                 key={page.index}
-                className="flex h-full min-w-[200px] flex-1 items-center justify-center"
-              />
-            );
-          }
-
-          if (failed) {
-            return (
-              <div
-                key={page.index}
-                className="flex h-full min-w-[240px] flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-red-500/30 bg-card p-6 text-center"
-                onPointerDown={(e) => e.stopPropagation()}
-              >
-                <AlertCircle className="h-6 w-6 text-red-400" />
-                <p className="text-sm text-red-200">Failed to load page {page.index + 1}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFailedPages((prev) => ({ ...prev, [page.index]: false }));
-                    setRetryNonce((n) => n + 1);
-                  }}
-                  className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-fg hover:bg-accent-hover"
-                >
-                  Retry
-                </button>
-              </div>
-            );
-          }
-
-          return (
-            <img
-              key={`${page.index}-${autoTrim ? 1 : 0}-${retryNonce}`}
-              src={url}
-              alt={`Page ${page.index + 1}`}
-              draggable={false}
-              decoding="async"
-              onLoad={(e) => {
-                const img = e.currentTarget;
-                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                src={url}
+                alt={`Page ${page.index + 1}`}
+                pageNumberLabel={page.index + 1}
+                style={{ filter: filterCss }}
+                errorClassName="h-full min-w-[240px] flex-1"
+                imgClassName={`h-full object-contain transition-opacity duration-150 ${
+                  slot.isDouble ? 'w-auto max-w-[50%]' : 'w-full'
+                } ${isLoaded ? 'opacity-100' : 'opacity-20'}`}
+                onStatusChange={(nextStatus) => {
+                  setPageStatuses((prev) =>
+                    prev[page.index] === nextStatus ? prev : { ...prev, [page.index]: nextStatus }
+                  );
+                }}
+                onLoaded={(w, h) => {
                   setLoadedDims((prev) => {
                     const existing = prev[page.index];
-                    if (existing && existing.w === img.naturalWidth && existing.h === img.naturalHeight) {
-                      return prev;
-                    }
-                    return { ...prev, [page.index]: { w: img.naturalWidth, h: img.naturalHeight } };
+                    if (existing && existing.w === w && existing.h === h) return prev;
+                    return { ...prev, [page.index]: { w, h } };
                   });
-                }
-              }}
-              onError={() => setFailedPages((prev) => ({ ...prev, [page.index]: true }))}
-              style={{ filter: filterCss }}
-              className={`h-full object-contain transition-opacity duration-150 ${
-                slot.isDouble ? 'w-auto max-w-[50%]' : 'w-full'
-              } ${isLoaded ? 'opacity-100' : 'opacity-20'}`}
-            />
-          );
-        })}
+                }}
+              />
+            );
+          })}
+        </div>
       </div>
 
       {transform.scale > 1.05 && (

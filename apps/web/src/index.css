@@ -26,9 +26,19 @@ html,
 body,
 #root {
   height: 100%;
-  background-color: var(--sv-bg);
   color: var(--sv-text);
   font-family: var(--font-sans);
+}
+
+html,
+body {
+  background-color: var(--sv-bg);
+}
+
+body {
+  background-image: var(--sv-canvas-bg-image, none);
+  background-size: var(--sv-canvas-bg-size, auto);
+  background-repeat: repeat;
 }
 
 /* Theme-aware scrollbars */

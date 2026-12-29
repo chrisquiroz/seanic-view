@@ -10,6 +10,9 @@ export const THEME_IDS = [
   'gotham-noir',
   'stark-hud',
   'power-play',
+  'wolverine-adamantium',
+  'invincible-hero',
+  'riverdale-pop',
 ] as const;
 
 export const ThemeIdSchema = z.enum(THEME_IDS);
@@ -209,6 +212,8 @@ export const FranchiseGroupSchema = z.object({
   customCoverUrl: z.string().nullable().optional(),
   customCoverUpdatedAt: z.number().int().nullable().optional(),
   mediaTypes: z.array(MediaTypeSchema),
+  startYear: z.number().int().nullable().optional(),
+  createdAt: z.number().int().optional(),
   readIssueCount: z.number().int().nonnegative().optional(),
   inProgressIssueCount: z.number().int().nonnegative().optional(),
   progressPercent: z.number().int().min(0).max(100).optional(),
@@ -1087,3 +1092,33 @@ export const CustomCoverResponseSchema = z.object({
   customCoverUpdatedAt: z.number().int().nullable(),
 });
 export type CustomCoverResponse = z.infer<typeof CustomCoverResponseSchema>;
+
+// --- Rich Library Filtering & Sorting ---
+
+export const LibraryReadStatusFilterSchema = z.enum(['all', 'unread', 'in-progress', 'completed']);
+export type LibraryReadStatusFilter = z.infer<typeof LibraryReadStatusFilterSchema>;
+
+export const LibrarySortOptionSchema = z.enum([
+  'title-asc',
+  'title-desc',
+  'year-desc',
+  'year-asc',
+  'recent',
+  'issues-desc',
+]);
+export type LibrarySortOption = z.infer<typeof LibrarySortOptionSchema>;
+
+export const LibraryPublisherOptionSchema = z.object({
+  name: z.string(),
+  count: z.number().int().nonnegative(),
+});
+export type LibraryPublisherOption = z.infer<typeof LibraryPublisherOptionSchema>;
+
+export const LibraryFiltersResponseSchema = z.object({
+  publishers: z.array(LibraryPublisherOptionSchema),
+  years: z.array(z.number().int()),
+  minYear: z.number().int().nullable(),
+  maxYear: z.number().int().nullable(),
+  franchises: z.array(FranchiseSummaryOptionSchema),
+});
+export type LibraryFiltersResponse = z.infer<typeof LibraryFiltersResponseSchema>;

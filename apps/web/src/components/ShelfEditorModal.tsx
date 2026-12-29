@@ -134,7 +134,7 @@ export function ShelfEditorModal({ open, editing, onClose, onSaved }: ShelfEdito
       onClick={onClose}
     >
       <div
-        className="sv-panel flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
+        className="sv-panel sv-panel-enter flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-line bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
